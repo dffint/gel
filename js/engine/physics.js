@@ -103,20 +103,20 @@ export class BouncePhysicsController {
     }
   }
 
-  triggerBounce() {
-    this.repertoire.trigger('jump', this);
+  triggerBounce(context = {}) {
+    this.repertoire.trigger('jump', this, context);
   }
 
-  triggerSpin() {
-    this.repertoire.trigger('spin', this);
+  triggerSpin(context = {}) {
+    this.repertoire.trigger('spin', this, context);
   }
 
-  triggerFlip() {
-    this.repertoire.trigger('flip', this);
+  triggerFlip(context = {}) {
+    this.repertoire.trigger('flip', this, context);
   }
 
-  triggerSlam() {
-    this.repertoire.trigger('slam', this);
+  triggerSlam(context = {}) {
+    this.repertoire.trigger('slam', this, context);
   }
 
   toggleAutoRotate() {
@@ -141,6 +141,7 @@ export class BouncePhysicsController {
   }
 
   update(dt, input, platforms = [], extraContext = {}) {
+    this._lastInput = input;
     const opts = this.options;
     const prevX = this.x;
 

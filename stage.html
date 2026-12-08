@@ -333,9 +333,10 @@
     <div class="divider"></div>
     <!-- Acrobatic & Pluggable Moves -->
     <div style="display: flex; align-items: center; gap: 4px;">
-      <button class="hud-btn" id="btn-spin" title="Spin Pirouette (E / W / ↑)"><span class="key-cap">E</span> 🌀 Spin</button>
-      <button class="hud-btn" id="btn-flip" title="Somersault / Backflip (F / Q)"><span class="key-cap">F</span> 🤸 Flip</button>
-      <button class="hud-btn" id="btn-slam" title="Ground Pound Slam (S / ↓)"><span class="key-cap">S</span> 💥 Slam</button>
+      <button class="hud-btn" id="btn-spin" title="Spin Pirouette (E / ↑)"><span class="key-cap">E</span> 🌀 Spin</button>
+      <button class="hud-btn" id="btn-flip" title="Front Flip / Somersault (F / Q)"><span class="key-cap">F</span> 🤸 Front</button>
+      <button class="hud-btn" id="btn-backflip" title="High Backflip (B / Shift+F)"><span class="key-cap">B</span> ✨ Back</button>
+      <button class="hud-btn" id="btn-slam" title="Ground Pound Slam (S / ↓ / X)"><span class="key-cap">S</span> 💥 Slam</button>
       <button class="hud-btn" id="btn-waddle" title="Toggle Waddle / Slide Locomotion (M)"><span class="key-cap">M</span> 🚶 Waddle</button>
       <button class="hud-btn" id="btn-turntable" title="Turntable Auto-Rotate (T)"><span class="key-cap">T</span> 🔄 Turntable</button>
     </div>
@@ -373,6 +374,7 @@
 
     const btnSpin = document.getElementById('btn-spin');
     const btnFlip = document.getElementById('btn-flip');
+    const btnBackflip = document.getElementById('btn-backflip');
     const btnSlam = document.getElementById('btn-slam');
     const btnWaddle = document.getElementById('btn-waddle');
     const btnTurntable = document.getElementById('btn-turntable');
@@ -418,12 +420,17 @@
     }
 
     viewLoop.onAcrobaticAction = (type, label) => {
-      if (type === 'spin') {
-        showTrick(label || '🌀 720° Spin!', '#38bdf8');
-      } else if (type === 'flip') {
-        showTrick(label || '🤸 Somersault!', '#f472b6');
-      } else if (type === 'slam') {
-        showTrick(label || '💥 Ground Pound!', '#fb923c');
+      let trickColor = '#38bdf8';
+      if (label?.includes('Corkscrew')) trickColor = '#c084fc';
+      else if (label?.includes('Double')) trickColor = '#fbbf24';
+      else if (label?.includes('Meteor')) trickColor = '#ef4444';
+      else if (label?.includes('Backflip')) trickColor = '#ec4899';
+      else if (label?.includes('Front') || label?.includes('Somersault')) trickColor = '#34d399';
+      else if (type === 'spin') trickColor = '#38bdf8';
+      else if (type === 'slam') trickColor = '#fb923c';
+
+      if (type === 'spin' || type === 'flip' || type === 'slam') {
+        showTrick(label || '✨ Acrobatic!', trickColor);
       } else if (type === 'locomotion') {
         showToast(label);
         btnWaddle.classList.toggle('active', viewLoop.physics.repertoire.locomotionMode === 'waddle');
@@ -434,9 +441,10 @@
     };
 
     // Acrobatic HUD Button listeners
-    btnSpin.addEventListener('click', () => viewLoop.physics.triggerSpin());
-    btnFlip.addEventListener('click', () => viewLoop.physics.triggerFlip());
-    btnSlam.addEventListener('click', () => viewLoop.physics.triggerSlam());
+    btnSpin.addEventListener('click', () => viewLoop.physics.triggerSpin({ mesh: viewLoop.level?.player?.mesh }));
+    btnFlip.addEventListener('click', () => viewLoop.physics.triggerFlip({ type: 'front', mesh: viewLoop.level?.player?.mesh }));
+    btnBackflip.addEventListener('click', () => viewLoop.physics.triggerFlip({ type: 'back', mesh: viewLoop.level?.player?.mesh }));
+    btnSlam.addEventListener('click', () => viewLoop.physics.triggerSlam({ mesh: viewLoop.level?.player?.mesh }));
     btnWaddle.addEventListener('click', () => {
       const mode = viewLoop.physics.toggleLocomotion();
       btnWaddle.classList.toggle('active', mode === 'waddle');

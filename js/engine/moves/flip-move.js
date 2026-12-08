@@ -9,28 +9,97 @@ export class FlipMove extends BaseMove {
     super('flip', options);
     this.flipAngle = 0;
     this.flipTarget = Math.PI * 2;
-    this.flipSpeed = Math.PI * 4.4;
+    this.flipSpeed = Math.PI * 4.6;
     this.flipDirection = 1;
+    this.isDouble = false;
     this.pivot = new THREE.Vector3(0, 0.52, 0);
   }
 
   trigger(physics, context = {}) {
-    const opts = physics.options;
+    const opts = physics.options || {};
+    const baseJump = opts.jumpVelocity || 7.0;
     const maxSpeed = opts.moveSpeed || 4.8;
     const speedRatio = Math.min(1.0, Math.abs(physics.vx) / maxSpeed);
     const runBoost = 1.0 + speedRatio * (opts.runJumpBoost ?? 0.22);
+    const input = context.input || physics._lastInput || {};
+    const facing = physics.facing || 1;
 
-    physics.vy = (opts.jumpVelocity || 7.0) * 1.22 * runBoost;
-    physics.squashVel = -9.0 - speedRatio * 2.0;
+    // 1. Double Somersault Chain (triggered when already in mid-flip)
+    if (this.isActive && this.flipAngle >= Math.PI * 0.75 && this.flipAngle < this.flipTarget) {
+      this.flipTarget = Math.PI * 4; // 720° rotation
+      this.flipSpeed = Math.PI * 5.4;
+      physics.vy = Math.max(physics.vy + 4.2, 5.8);
+      physics.squashVel = -7.0;
+      this.isDouble = true;
+      if (physics.onAcrobaticAction) physics.onAcrobaticAction('flip', '✨🤸 Double Somersault!');
+      return;
+    }
+
+    // Reset base settings for fresh flip
+    this.flipAngle = 0;
+    this.flipTarget = Math.PI * 2;
+    this.flipSpeed = Math.PI * 4.6;
+    this.isDouble = false;
+    this.isActive = true;
+
+    // 2. Check for Corkscrew Combo (if already spinning)
+    const wasSpinning = physics.repertoire?.spin?.isActive;
+
+    // 3. Determine Flip Type: Backflip vs Sprint Front vs Standing Front vs Aerial
+    const isReverseInput = (facing > 0 && (input.left || input.x < -0.2)) ||
+                           (facing < 0 && (input.right || input.x > 0.2)) ||
+                           (input.down && !input.up);
+    const isMovingForward = (facing > 0 && (physics.vx > 0.4 || input.right || input.x > 0.2)) ||
+                            (facing < 0 && (physics.vx < -0.4 || input.left || input.x < -0.2));
+    const forceType = context.type; // 'front' | 'back' | 'auto'
+
+    let isBackflip = false;
+    if (forceType === 'back') {
+      isBackflip = true;
+    } else if (forceType === 'front') {
+      isBackflip = false;
+    } else {
+      isBackflip = isReverseInput;
+    }
+
+    if (wasSpinning) {
+      // Corkscrew Twist combo!
+      this.flipDirection = facing > 0 ? -1 : 1;
+      physics.vy = Math.max(physics.vy + 3.0, 5.2);
+      physics.squashVel = -7.5;
+      if (physics.onAcrobaticAction) physics.onAcrobaticAction('flip', '🌀🤸 Corkscrew Twist Combo!');
+    } else if (isBackflip) {
+      // HIGH BACKFLIP (Head rotates backwards, high vertical launch arc, slight backward drift)
+      this.flipDirection = facing > 0 ? 1 : -1;
+      physics.vy = baseJump * 1.34;
+      physics.squashVel = -11.0;
+      physics.vx = -facing * (Math.abs(physics.vx) > 0.3 ? 1.6 : 0.8);
+      if (physics.onAcrobaticAction) physics.onAcrobaticAction('flip', '✨ High Backflip!');
+    } else if (!physics.isGrounded) {
+      // AERIAL SOMERSAULT (Triggered in mid-air from jump or ledge)
+      this.flipDirection = facing > 0 ? -1 : 1;
+      physics.vy = Math.max(physics.vy + 3.2, 4.6);
+      physics.squashVel = -8.0;
+      if (physics.onAcrobaticAction) physics.onAcrobaticAction('flip', '🤸 Aerial Somersault!');
+    } else if (isMovingForward) {
+      // SPRINT FRONT FLIP (forward tuck along run direction, momentum boost)
+      this.flipDirection = facing > 0 ? -1 : 1;
+      physics.vy = baseJump * 1.20 * runBoost;
+      physics.vx *= 1.35;
+      physics.squashVel = -9.0 - speedRatio * 2.0;
+      const label = speedRatio > 0.6 ? '🤸 Sprint Somersault!' : '🤸 Front Somersault!';
+      if (physics.onAcrobaticAction) physics.onAcrobaticAction('flip', label);
+    } else {
+      // STANDING FRONT FLIP (clean vertical leap, 360 forward tuck, landing in place)
+      this.flipDirection = facing > 0 ? -1 : 1;
+      physics.vy = baseJump * 1.25;
+      physics.vx = 0;
+      physics.squashVel = -9.5;
+      if (physics.onAcrobaticAction) physics.onAcrobaticAction('flip', '🤸 Standing Front Flip!');
+    }
+
     physics.isGrounded = false;
     physics.currentPlatform = null;
-
-    this.flipAngle = 0;
-    this.flipDirection = physics.facing > 0 ? -1 : 1;
-    if (Math.abs(physics.vx) > 0.4) {
-      physics.vx *= 1.35;
-    }
-    this.isActive = true;
 
     // Resolve true center of gravity pivot
     const mesh = context.mesh || physics._activeMesh;
@@ -58,10 +127,7 @@ export class FlipMove extends BaseMove {
 
     this.pivot = new THREE.Vector3(cog.x * sx, cog.y * sy, (cog.z || 0) * sz);
 
-    const label = Math.abs(physics.vx) > 0.5
-      ? (speedRatio > 0.7 ? '🤸 Sprint Somersault!' : '🤸 Somersault!')
-      : '✨ Backflip!';
-    if (physics.onAcrobaticAction) physics.onAcrobaticAction('flip', label);
+
   }
 
   update(dt, physics) {
@@ -69,8 +135,7 @@ export class FlipMove extends BaseMove {
 
     this.flipAngle += this.flipSpeed * dt;
     if (this.flipAngle >= this.flipTarget || (physics.isGrounded && this.flipAngle > Math.PI * 0.5)) {
-      this.flipAngle = 0;
-      this.isActive = false;
+      this.reset();
       return null;
     }
 
@@ -98,6 +163,9 @@ export class FlipMove extends BaseMove {
 
   reset() {
     this.flipAngle = 0;
+    this.flipTarget = Math.PI * 2;
+    this.flipSpeed = Math.PI * 4.6;
+    this.isDouble = false;
     this.isActive = false;
   }
 }

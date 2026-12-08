@@ -10,15 +10,29 @@ export class SlamMove extends BaseMove {
     this.slamTimer = 0;
   }
 
-  trigger(physics) {
+  trigger(physics, context = {}) {
+    const wasFlipping = physics.repertoire?.flip?.isActive;
+    const wasSpinning = physics.repertoire?.spin?.isActive;
+
+    // Cleanly cancel active flips or spins to dive straight down
+    if (wasFlipping) {
+      physics.repertoire.flip.reset();
+    }
+    if (wasSpinning) {
+      physics.repertoire.spin.reset();
+    }
+
     if (!physics.isGrounded) {
       this.slamState = 'stall';
-      this.slamTimer = 0.12;
+      this.slamTimer = wasFlipping ? 0.08 : 0.12;
       physics.vy = 0;
       physics.vx = 0;
-      physics.squash = 0.45;
+      physics.squash = 0.48;
       this.isActive = true;
-      if (physics.onAcrobaticAction) physics.onAcrobaticAction('slam', '💥 Ground Pound!');
+      const label = wasFlipping
+        ? '🤸💥 Meteor Slam Combo!'
+        : (wasSpinning ? '🌀💥 Cyclone Slam!' : '💥 Ground Pound!');
+      if (physics.onAcrobaticAction) physics.onAcrobaticAction('slam', label);
     } else {
       physics.vy = (physics.options.jumpVelocity || 7.0) * 0.75;
       physics.isGrounded = false;

@@ -527,9 +527,10 @@
     <div id="move-toolbar">
       <button class="move-btn" id="mv-bounce" title="Jump / Squash Bounce (Space)"><span class="key-badge">Space</span> ⬆️ Bounce</button>
       <button class="move-btn" id="mv-waddle" title="Waddle Bob & Tilt (M)"><span class="key-badge">M</span> 🚶 Waddle</button>
-      <button class="move-btn" id="mv-spin" title="720° Pirouette (E)"><span class="key-badge">E</span> 🌀 Spin</button>
-      <button class="move-btn" id="mv-flip" title="Somersault Flip (F)"><span class="key-badge">F</span> 🤸 Flip</button>
-      <button class="move-btn" id="mv-slam" title="Ground Pound Slam (S)"><span class="key-badge">S</span> 💥 Slam</button>
+      <button class="move-btn" id="mv-spin" title="720° Pirouette (E / C)"><span class="key-badge">E</span> 🌀 Spin</button>
+      <button class="move-btn" id="mv-flip" title="Front Flip / Somersault (F)"><span class="key-badge">F</span> 🤸 Front</button>
+      <button class="move-btn" id="mv-backflip" title="High Backflip (B / Shift+F)"><span class="key-badge">B</span> ✨ Back</button>
+      <button class="move-btn" id="mv-slam" title="Ground Pound Slam (S / X)"><span class="key-badge">S</span> 💥 Slam</button>
       <button class="move-btn" id="mv-turntable" title="Turntable Auto-Rotate (T)"><span class="key-badge">T</span> 🔄 Rotate</button>
       <button class="move-btn" id="mv-wireframe" title="Toggle Wireframe (W)"><span class="key-badge">W</span> 🕸️ Wire</button>
     </div>
@@ -628,6 +629,7 @@
     const mvWaddle = document.getElementById('mv-waddle');
     const mvSpin = document.getElementById('mv-spin');
     const mvFlip = document.getElementById('mv-flip');
+    const mvBackflip = document.getElementById('mv-backflip');
     const mvSlam = document.getElementById('mv-slam');
     const mvTurntable = document.getElementById('mv-turntable');
     const mvWireframe = document.getElementById('mv-wireframe');
@@ -987,6 +989,11 @@
       }
     }
 
+    // Acrobatic action toasts for moves & combos
+    physics.onAcrobaticAction = (type, label) => {
+      showToast(label);
+    };
+
     // Move Repertoire Keyed Commands & Buttons
     mvBounce.addEventListener('click', () => physics.triggerBounce());
     mvWaddle.addEventListener('click', () => {
@@ -994,9 +1001,10 @@
       mvWaddle.classList.toggle('active', mode === 'waddle');
       showToast(`Locomotion: ${mode}`);
     });
-    mvSpin.addEventListener('click', () => physics.triggerSpin());
-    mvFlip.addEventListener('click', () => physics.triggerFlip());
-    mvSlam.addEventListener('click', () => physics.triggerSlam());
+    mvSpin.addEventListener('click', () => physics.triggerSpin({ mesh: currentMesh }));
+    mvFlip.addEventListener('click', () => physics.triggerFlip({ type: 'front', mesh: currentMesh }));
+    mvBackflip.addEventListener('click', () => physics.triggerFlip({ type: 'back', mesh: currentMesh }));
+    mvSlam.addEventListener('click', () => physics.triggerSlam({ mesh: currentMesh }));
     mvTurntable.addEventListener('click', () => {
       isTurntable = physics.toggleAutoRotate();
       mvTurntable.classList.toggle('active', isTurntable);
@@ -1024,12 +1032,15 @@
       } else if (e.code === 'Space') {
         e.preventDefault();
         physics.triggerBounce();
-      } else if (e.code === 'KeyE') {
-        physics.triggerSpin();
+      } else if (e.code === 'KeyE' || e.code === 'KeyC') {
+        physics.triggerSpin({ mesh: currentMesh });
       } else if (e.code === 'KeyF') {
-        physics.triggerFlip();
-      } else if (e.code === 'KeyS') {
-        physics.triggerSlam();
+        const type = e.shiftKey ? 'back' : 'front';
+        physics.triggerFlip({ type, mesh: currentMesh });
+      } else if (e.code === 'KeyB') {
+        physics.triggerFlip({ type: 'back', mesh: currentMesh });
+      } else if (e.code === 'KeyS' || e.code === 'KeyX') {
+        physics.triggerSlam({ mesh: currentMesh });
       } else if (e.code === 'KeyM') {
         const mode = physics.toggleLocomotion();
         mvWaddle.classList.toggle('active', mode === 'waddle');

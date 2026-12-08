@@ -127,15 +127,19 @@ export class ViewLoop {
         if (this.onToggleStageEditor) this.onToggleStageEditor();
       } else if (e.code === 'KeyR') {
         this.resetPlayerPosition();
-      } else if (e.code === 'KeyE' || e.code === 'KeyW' || e.code === 'ArrowUp') {
+      } else if (e.code === 'KeyE' || e.code === 'ArrowUp') {
         e.preventDefault();
-        this.physics.triggerSpin();
+        this.physics.triggerSpin({ input: this.input, mesh: this.level?.player?.mesh });
       } else if (e.code === 'KeyF' || e.code === 'KeyQ') {
         e.preventDefault();
-        this.physics.triggerFlip();
-      } else if (e.code === 'KeyS' || e.code === 'ArrowDown') {
+        const flipType = e.shiftKey ? 'back' : 'auto';
+        this.physics.triggerFlip({ input: this.input, type: flipType, mesh: this.level?.player?.mesh });
+      } else if (e.code === 'KeyB') {
         e.preventDefault();
-        this.physics.triggerSlam();
+        this.physics.triggerFlip({ input: this.input, type: 'back', mesh: this.level?.player?.mesh });
+      } else if (e.code === 'KeyS' || e.code === 'ArrowDown' || e.code === 'KeyX') {
+        e.preventDefault();
+        this.physics.triggerSlam({ input: this.input, mesh: this.level?.player?.mesh });
       }
 
       // Hero Switch via Number Keys (1, 2, 3, ...)
