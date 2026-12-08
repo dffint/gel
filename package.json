@@ -2,10 +2,12 @@
   "name": "mojinator",
   "version": "1.0.0",
   "description": "3D Designer Toy Mojinator & GLB Viewer",
+  "type": "module",
   "scripts": {
     "start": "bun run server.ts",
     "dev": "bun --watch server.ts",
-    "svg2glb": "bun run svg2glb.js"
+    "svg2glb": "bun run svg2glb.js",
+    "test": "node tests/test-collision.mjs"
   },
   "devDependencies": {
     "three": "^0.187.0"

@@ -18,8 +18,8 @@ export class BouncePhysicsController {
       bounceDamping: 11,
       landingSquash: -0.38,
       landingSquashVel: 4.2,
-      colliderWidth: 0.8,
-      colliderHeight: 1.05
+      colliderWidth: 1.5,
+      colliderHeight: 2.3
     }, options);
 
     // Position and movement
@@ -65,16 +65,38 @@ export class BouncePhysicsController {
     this._activeMesh = null;
   }
 
-  applySidecarConfig(sidecar, heroConfig = {}) {
+  applySidecarConfig(sidecar, heroConfig = {}, mesh = null) {
+    if (mesh) {
+      this._activeMesh = mesh;
+    }
+
     if (sidecar?.physics) {
       Object.assign(this.options, sidecar.physics);
     }
-    if (sidecar?.collider?.size) {
-      this.options.colliderWidth = sidecar.collider.size[0];
-      this.options.colliderHeight = sidecar.collider.size[1];
-    }
+
     this.options.mass = heroConfig?.mass || sidecar?.physics?.mass || (heroConfig?.id === 'ellie' ? 3.4 : 1.0);
     this.baseScale = heroConfig?.scale ? [...heroConfig.scale] : [1, 1, 1];
+
+    const targetMesh = mesh || this._activeMesh;
+    const origSize = targetMesh?.userData?.originalSize || (targetMesh?.children?.[0]?.userData?.originalSize);
+    const scaleX = Math.abs(this.baseScale[0]);
+    const scaleY = Math.abs(this.baseScale[1]);
+
+    const geomW = origSize ? origSize.x * scaleX * 0.98 : 2.3;
+    const geomH = origSize ? origSize.y * scaleY * 0.98 : 2.32;
+
+    let colW = sidecar?.collider?.size?.[0] ? sidecar.collider.size[0] * scaleX : null;
+    let colH = sidecar?.collider?.size?.[1] ? sidecar.collider.size[1] * scaleY : null;
+
+    if (!colW || (origSize && colW < geomW * 0.85)) {
+      colW = geomW;
+    }
+    if (!colH || (origSize && colH < geomH * 0.85)) {
+      colH = geomH;
+    }
+
+    this.options.colliderWidth = colW;
+    this.options.colliderHeight = colH;
 
     this.naturalFacing = sidecar?.naturalFacing ||
                          sidecar?.orientation?.naturalFacing ||
@@ -85,6 +107,8 @@ export class BouncePhysicsController {
       this.options.centerOfGravity = sidecar.physics.centerOfGravity;
     } else if (heroConfig?.centerOfGravity) {
       this.options.centerOfGravity = heroConfig.centerOfGravity;
+    } else if (targetMesh?.userData?.centerOfGravity) {
+      this.options.centerOfGravity = targetMesh.userData.centerOfGravity;
     }
 
     if (sidecar?.locomotion) {
@@ -170,30 +194,28 @@ export class BouncePhysicsController {
 
       const feetY = this.y;
       const headY = this.y + playerHeight;
-      const vertOverlap = (feetY < platTopY - 0.08) && (headY > platMinY + 0.08);
+      const vertOverlap = (feetY < platTopY - 0.06) && (headY > platMinY + 0.06);
 
       if (vertOverlap) {
-        if (this.vx > 0) {
-          if (prevX + halfW <= platMinX + 0.15 && this.x + halfW >= platMinX && this.x - halfW < platMaxX) {
-            this.x = platMinX - halfW;
-            this.vx = 0;
-          }
-        } else if (this.vx < 0) {
-          if (prevX - halfW >= platMaxX - 0.15 && this.x - halfW <= platMaxX && this.x + halfW > platMinX) {
-            this.x = platMaxX + halfW;
-            this.vx = 0;
-          }
-        }
-
         const overlapLeft = (this.x + halfW) - platMinX;
         const overlapRight = platMaxX - (this.x - halfW);
+
         if (overlapLeft > 0 && overlapRight > 0) {
-          if (overlapLeft < overlapRight && overlapLeft < halfW + 0.15 && this.vx >= 0) {
+          const cameFromLeft = prevX + halfW <= platMinX + 0.25 || (this.vx > 0 && prevX < plat.x);
+          const cameFromRight = prevX - halfW >= platMaxX - 0.25 || (this.vx < 0 && prevX > plat.x);
+
+          if (cameFromLeft) {
             this.x = platMinX - halfW;
-            this.vx = 0;
-          } else if (overlapRight < overlapLeft && overlapRight < halfW + 0.15 && this.vx <= 0) {
+            if (this.vx > 0) this.vx = 0;
+          } else if (cameFromRight) {
             this.x = platMaxX + halfW;
-            this.vx = 0;
+            if (this.vx < 0) this.vx = 0;
+          } else if (overlapLeft < overlapRight) {
+            this.x = platMinX - halfW;
+            if (this.vx > 0) this.vx = 0;
+          } else {
+            this.x = platMaxX + halfW;
+            if (this.vx < 0) this.vx = 0;
           }
         }
       }
@@ -227,16 +249,18 @@ export class BouncePhysicsController {
         const platMinX = plat.x - plat.width * 0.5;
         const platMaxX = plat.x + plat.width * 0.5;
         const platMinY = plat.y - plat.height * 0.5;
+        const platTopY = plat.y + plat.height * 0.5;
 
-        if (this.x + halfW * 0.85 > platMinX && this.x - halfW * 0.85 < platMaxX) {
+        if (this.x + halfW * 0.75 > platMinX && this.x - halfW * 0.75 < platMaxX) {
           const headY = this.y + playerHeight;
           const prevHeadY = prevY + playerHeight;
+          const sweepSpeed = Math.max(0.24, this.vy * dt * 1.5);
 
-          if (prevHeadY <= platMinY + 0.18 && headY >= platMinY) {
+          if (prevHeadY <= platMinY + sweepSpeed && headY >= platMinY && this.y < platTopY - 0.1) {
             this.y = platMinY - playerHeight;
-            this.vy = -1.8;
-            this.squash = -0.22;
-            this.squashVel = 5.0;
+            this.vy = -Math.max(2.2, Math.abs(this.vy) * 0.4);
+            this.squash = -0.25;
+            this.squashVel = 5.2;
             if (this.onCameraShake) this.onCameraShake(0.08);
             if (this.onAcrobaticAction) this.onAcrobaticAction('bonk', '💥 Bonk!');
             break;
@@ -255,11 +279,13 @@ export class BouncePhysicsController {
         const platMinX = plat.x - plat.width * 0.5;
         const platMaxX = plat.x + plat.width * 0.5;
         const platTopY = plat.y + plat.height * 0.5;
+        const platMinY = plat.y - plat.height * 0.5;
 
         const hTol = plat.isEntity ? halfW * 0.45 : halfW * 0.85;
 
         if (this.x + hTol > platMinX && this.x - hTol < platMaxX) {
-          if (prevFootY >= platTopY - 0.22 && footY <= platTopY) {
+          const fallSweep = Math.max(0.24, -this.vy * dt * 1.5);
+          if (prevFootY >= platTopY - fallSweep && footY <= platTopY && footY >= platMinY - 0.15) {
             this.y = platTopY;
             this.vy = 0;
             landed = true;
@@ -331,6 +357,21 @@ export class BouncePhysicsController {
   applyTransformToMesh(mesh) {
     if (!mesh) return;
     this._activeMesh = mesh;
+
+    // Dynamically harmonize collider bounds with loaded mesh metrics
+    const origSize = mesh.userData?.originalSize || (mesh.children?.[0]?.userData?.originalSize);
+    if (origSize) {
+      const scaleX = this.baseScale ? Math.abs(this.baseScale[0]) : (mesh.userData?.baseScale?.x || 1);
+      const scaleY = this.baseScale ? Math.abs(this.baseScale[1]) : (mesh.userData?.baseScale?.y || 1);
+      const minExpectedH = origSize.y * scaleY * 0.85;
+      const minExpectedW = origSize.x * scaleX * 0.85;
+      if (this.options.colliderHeight < minExpectedH) {
+        this.options.colliderHeight = origSize.y * scaleY * 0.98;
+      }
+      if (this.options.colliderWidth < minExpectedW) {
+        this.options.colliderWidth = origSize.x * scaleX * 0.98;
+      }
+    }
 
     const off = this.moveOffsets || {};
     const posX = this.x + (off.offsetX || 0);

@@ -26,12 +26,26 @@ export class DynamicEntity {
     this.vy = 0;
 
     // Physical bounds derived from originalSize and scale
-    const origSize = mesh.userData?.originalSize || new THREE.Vector3(1, 1, 1);
+    const origSize = mesh.userData?.originalSize || (mesh.children?.[0]?.userData?.originalSize) || new THREE.Vector3(2.2, 2.35, 0.6);
     const scale = mesh.scale || new THREE.Vector3(1, 1, 1);
     this.baseScale = new THREE.Vector3(scale.x, scale.y, scale.z);
 
-    this.width = config.colliderWidth || (origSize.x * scale.x * 0.75);
-    this.height = config.colliderHeight || (origSize.y * scale.y * 0.95);
+    const calcW = origSize.x * Math.abs(scale.x) * 0.98;
+    const calcH = origSize.y * Math.abs(scale.y) * 0.98;
+
+    let w = config.colliderWidth || config.width;
+    let h = config.colliderHeight || config.height;
+
+    // Guard against legacy undersized collider bounds (< 85% of actual model dimensions)
+    if (!w || (origSize.x > 1.0 && w < calcW * 0.85)) {
+      w = calcW;
+    }
+    if (!h || (origSize.y > 1.0 && h < calcH * 0.85)) {
+      h = calcH;
+    }
+
+    this.width = w;
+    this.height = h;
     this.halfW = this.width * 0.5;
 
     // Physics attributes
@@ -46,6 +60,8 @@ export class DynamicEntity {
     this.squashVel = 0;
     this.scaleXZ = 1;
     this.scaleY = 1;
+    this.tiltZ = 0;
+    this.pushCooldown = 0;
 
     // Idle animation phase
     this.idlePhase = Math.random() * Math.PI * 2;
@@ -63,18 +79,28 @@ export class DynamicEntity {
   onPushed(direction, pushSpeed) {
     // Impart push velocity
     this.vx = pushSpeed * direction;
-    // Slight squish in reaction to shove
-    this.squashVel += 1.8;
+    this.facing = direction;
+
+    // Compressive braced posture on initial shove with debounce (never stretch tall)
+    if (this.pushCooldown <= 0) {
+      this.pushCooldown = 0.22;
+      this.tiltZ = -direction * 0.12;
+      if (this.squash > -0.06) {
+        this.squash = -0.05;
+        this.squashVel = -0.8;
+      }
+    }
   }
 
   getPlatformCollider() {
     // Returns platform representation so characters can stand on top of this entity
+    const effectiveH = this.height * Math.max(1.0, this.scaleY);
     return {
       id: `plat_${this.id}`,
       x: this.x,
-      y: this.y + this.height * 0.5,
-      width: this.width * 0.85,
-      height: this.height,
+      y: this.y + effectiveH * 0.5,
+      width: this.width * 0.88,
+      height: effectiveH,
       isEntity: true,
       entity: this
     };
@@ -102,30 +128,28 @@ export class DynamicEntity {
       const platTopY = plat.y + plat.height * 0.5;
       const platMinY = plat.y - plat.height * 0.5;
 
-      const vertOverlap = (this.y < platTopY - 0.08) && (this.y + this.height > platMinY + 0.08);
+      const effectiveH = this.height * Math.max(1.0, this.scaleY);
+      const vertOverlap = (this.y < platTopY - 0.08) && (this.y + effectiveH > platMinY + 0.08);
       if (vertOverlap) {
-        if (this.vx > 0) {
-          if (this.prevX + this.halfW <= platMinX + 0.15 && this.x + this.halfW >= platMinX && this.x - this.halfW < platMaxX) {
-            this.x = platMinX - this.halfW;
-            this.vx = 0;
-          }
-        } else if (this.vx < 0) {
-          if (this.prevX - this.halfW >= platMaxX - 0.15 && this.x - this.halfW <= platMaxX && this.x + this.halfW > platMinX) {
-            this.x = platMaxX + this.halfW;
-            this.vx = 0;
-          }
-        }
-
         const overlapLeft = (this.x + this.halfW) - platMinX;
         const overlapRight = platMaxX - (this.x - this.halfW);
 
         if (overlapLeft > 0 && overlapRight > 0) {
-          if (overlapLeft < overlapRight && overlapLeft < this.halfW + 0.15 && this.vx >= 0) {
+          const cameFromLeft = this.prevX + this.halfW <= platMinX + 0.25 || (this.vx > 0 && this.prevX < plat.x);
+          const cameFromRight = this.prevX - this.halfW >= platMaxX - 0.25 || (this.vx < 0 && this.prevX > plat.x);
+
+          if (cameFromLeft) {
             this.x = platMinX - this.halfW;
-            this.vx = 0;
-          } else if (overlapRight < overlapLeft && overlapRight < this.halfW + 0.15 && this.vx <= 0) {
+            if (this.vx > 0) this.vx = 0;
+          } else if (cameFromRight) {
             this.x = platMaxX + this.halfW;
-            this.vx = 0;
+            if (this.vx < 0) this.vx = 0;
+          } else if (overlapLeft < overlapRight) {
+            this.x = platMinX - this.halfW;
+            if (this.vx > 0) this.vx = 0;
+          } else {
+            this.x = platMaxX + this.halfW;
+            if (this.vx < 0) this.vx = 0;
           }
         }
       }
@@ -143,16 +167,19 @@ export class DynamicEntity {
         const platMinX = plat.x - plat.width * 0.5;
         const platMaxX = plat.x + plat.width * 0.5;
         const platMinY = plat.y - plat.height * 0.5;
+        const platTopY = plat.y + plat.height * 0.5;
 
         if (this.x + this.halfW * 0.85 > platMinX && this.x - this.halfW * 0.85 < platMaxX) {
-          const headY = this.y + this.height;
-          const prevHeadY = this.prevY + this.height;
+          const effectiveH = this.height * Math.max(1.0, this.scaleY);
+          const headY = this.y + effectiveH;
+          const prevHeadY = this.prevY + effectiveH;
+          const sweepTolerance = Math.max(0.22, this.vy * dt * 1.5);
 
-          if (prevHeadY <= platMinY + 0.18 && headY >= platMinY) {
-            this.y = platMinY - this.height;
+          if (prevHeadY <= platMinY + sweepTolerance && headY >= platMinY && this.y < platTopY - 0.1) {
+            this.y = platMinY - effectiveH;
             this.vy = -1.5;
-            this.squash = -0.2;
-            this.squashVel = 4.0;
+            this.squash = -0.15;
+            this.squashVel = 2.0;
             break;
           }
         }
@@ -174,7 +201,8 @@ export class DynamicEntity {
         const platTopY = plat.y + plat.height * 0.5;
 
         if (this.x + this.halfW > platMinX && this.x - this.halfW < platMaxX) {
-          if (prevFootY >= platTopY - 0.22 && footY <= platTopY) {
+          const fallSweep = Math.max(0.24, -this.vy * dt * 1.5);
+          if (prevFootY >= platTopY - fallSweep && footY <= platTopY) {
             this.y = platTopY;
             this.vy = 0;
             landed = true;
@@ -193,7 +221,8 @@ export class DynamicEntity {
           const otherHalfW = other.halfW;
 
           if (this.x + this.halfW > other.x - otherHalfW && this.x - this.halfW < other.x + otherHalfW) {
-            if (prevFootY >= otherTopY - 0.22 && footY <= otherTopY) {
+            const fallSweep = Math.max(0.24, -this.vy * dt * 1.5);
+            if (prevFootY >= otherTopY - fallSweep && footY <= otherTopY) {
               this.y = otherTopY;
               this.vy = 0;
               landed = true;
@@ -223,16 +252,25 @@ export class DynamicEntity {
     this.deltaY = this.y - this.prevY;
 
     // 5. Harmonic Squash & Stretch spring
+    if (this.pushCooldown > 0) {
+      this.pushCooldown = Math.max(0, this.pushCooldown - dt);
+    }
+
+    // Lean tilt damped back to 0
+    const targetTilt = -this.vx * 0.035;
+    this.tiltZ += (targetTilt - this.tiltZ) * Math.min(1.0, dt * 14.0);
+
     this.idlePhase += dt * 3.0;
     const idleSquash = this.isGrounded && Math.abs(this.vx) < 0.1
-      ? Math.sin(this.idlePhase) * 0.03
+      ? Math.sin(this.idlePhase) * 0.02
       : 0;
 
     const springForce = (idleSquash - this.squash) * 160.0 - this.squashVel * 14.0;
     this.squashVel += springForce * dt;
     this.squash += this.squashVel * dt;
 
-    this.scaleY = THREE.MathUtils.clamp(1 + this.squash, 0.45, 1.55);
+    // Clamp NPC scale tightly: allows compressive squash from landing/shove, prevents ballooning
+    this.scaleY = THREE.MathUtils.clamp(1 + this.squash, 0.65, 1.06);
     this.scaleXZ = 1 / Math.sqrt(this.scaleY);
 
     this.applyTransform();
@@ -246,6 +284,9 @@ export class DynamicEntity {
       this.baseScale.y * this.scaleY,
       this.baseScale.z * this.scaleXZ
     );
+    if (this.tiltZ !== undefined) {
+      this.mesh.rotation.z = this.tiltZ;
+    }
   }
 }
 
@@ -287,6 +328,10 @@ export class EntityManager {
     }
 
     // 2. Resolve Entity-to-Entity horizontal collisions (Chain pushing!)
+    this.resolveEntityCollisions();
+  }
+
+  resolveEntityCollisions() {
     for (let i = 0; i < this.entities.length; i++) {
       for (let j = i + 1; j < this.entities.length; j++) {
         const a = this.entities[i];
@@ -308,24 +353,75 @@ export class EntityManager {
             const ratioA = b.mass / totalMass;
             const ratioB = a.mass / totalMass;
 
-            if (dx > 0) {
+            if (dx >= 0) {
               // a is left, b is right
-              if (a.pushable) a.x -= overlap * ratioA;
-              if (b.pushable) b.x += overlap * ratioB;
-              // Transfer momentum
+              if (a.pushable && b.pushable) {
+                a.x -= overlap * ratioA;
+                b.x += overlap * ratioB;
+              } else if (b.pushable) {
+                b.x += overlap;
+              } else if (a.pushable) {
+                a.x -= overlap;
+              }
               const avgVx = (a.vx * a.mass + b.vx * b.mass) / totalMass;
               a.vx = avgVx * 0.7;
               b.vx = avgVx * 0.7;
             } else {
               // a is right, b is left
-              if (a.pushable) a.x += overlap * ratioA;
-              if (b.pushable) b.x -= overlap * ratioB;
+              if (a.pushable && b.pushable) {
+                a.x += overlap * ratioA;
+                b.x -= overlap * ratioB;
+              } else if (b.pushable) {
+                b.x -= overlap;
+              } else if (a.pushable) {
+                a.x += overlap;
+              }
               const avgVx = (a.vx * a.mass + b.vx * b.mass) / totalMass;
               a.vx = avgVx * 0.7;
               b.vx = avgVx * 0.7;
             }
+
+            this.clampEntityToWalls(a);
+            this.clampEntityToWalls(b);
+
             a.applyTransform();
             b.applyTransform();
+          }
+        }
+      }
+    }
+  }
+
+  clampEntityToWalls(ent) {
+    if (!this.platforms) return;
+    for (const plat of this.platforms) {
+      if (plat.isEntity || plat.entity === ent) continue;
+      const pMinX = plat.x - plat.width * 0.5;
+      const pMaxX = plat.x + plat.width * 0.5;
+      const pTopY = plat.y + plat.height * 0.5;
+      const pMinY = plat.y - plat.height * 0.5;
+
+      const effectiveH = ent.height * Math.max(1.0, ent.scaleY);
+      if (ent.y < pTopY - 0.08 && ent.y + effectiveH > pMinY + 0.08) {
+        const overlapLeft = (ent.x + ent.halfW) - pMinX;
+        const overlapRight = pMaxX - (ent.x - ent.halfW);
+
+        if (overlapLeft > 0 && overlapRight > 0) {
+          const cameFromLeft = ent.prevX + ent.halfW <= pMinX + 0.25 || (ent.vx > 0 && ent.prevX < plat.x);
+          const cameFromRight = ent.prevX - ent.halfW >= pMaxX - 0.25 || (ent.vx < 0 && ent.prevX > plat.x);
+
+          if (cameFromLeft) {
+            ent.x = pMinX - ent.halfW;
+            if (ent.vx > 0) ent.vx = 0;
+          } else if (cameFromRight) {
+            ent.x = pMaxX + ent.halfW;
+            if (ent.vx < 0) ent.vx = 0;
+          } else if (overlapLeft < overlapRight) {
+            ent.x = pMinX - ent.halfW;
+            if (ent.vx > 0) ent.vx = 0;
+          } else {
+            ent.x = pMaxX + ent.halfW;
+            if (ent.vx < 0) ent.vx = 0;
           }
         }
       }
@@ -341,15 +437,16 @@ export class EntityManager {
     for (const ent of this.entities) {
       if (!ent.solid) continue;
 
-      const entTop = ent.y + ent.height;
+      const effectiveH = ent.height * Math.max(1.0, ent.scaleY);
+      const entTop = ent.y + effectiveH;
       const entBottom = ent.y;
 
       // 1. Check if player is standing on this entity (Stacking follow)
       if (playerPhysics.currentPlatform && playerPhysics.currentPlatform.entity === ent) {
         // Verify the player is still horizontally and vertically on top
-        const isOnTop = (playerPhysics.x + playerHalfW * 0.45 > ent.x - ent.halfW * 0.85) &&
-                        (playerPhysics.x - playerHalfW * 0.45 < ent.x + ent.halfW * 0.85) &&
-                        Math.abs(playerPhysics.y - entTop) < 0.25;
+        const isOnTop = (playerPhysics.x + playerHalfW * 0.4 > ent.x - ent.halfW * 0.9) &&
+                        (playerPhysics.x - playerHalfW * 0.4 < ent.x + ent.halfW * 0.9) &&
+                        (playerPhysics.y >= entTop - 0.35 && playerPhysics.y <= entTop + 0.35);
 
         if (!isOnTop) {
           playerPhysics.currentPlatform = null;
@@ -361,6 +458,7 @@ export class EntityManager {
           }
           // Snap player to current top surface
           playerPhysics.y = entTop;
+          playerPhysics.vy = 0;
           continue;
         }
       }
@@ -377,38 +475,38 @@ export class EntityManager {
           // Horizontal collision!
           const playerMass = playerPhysics.options.mass || 1.0;
           const totalMass = playerMass + ent.mass;
-          const pushRatio = playerMass / totalMass;
+          const pushRatio = Math.max(0.2, Math.min(0.8, playerMass / totalMass));
 
           if (dx > 0) {
             // Player is to the left of entity, pushing RIGHT
             if (ent.pushable) {
-              const pushSpeed = Math.max(playerPhysics.vx, 2.8) * pushRatio;
+              const pushSpeed = Math.max(playerPhysics.vx * 0.8, 1.8) * pushRatio;
               ent.x += overlap * pushRatio;
               ent.vx = pushSpeed;
               ent.onPushed(1, pushSpeed);
 
-              playerPhysics.x -= overlap * (1.0 - pushRatio);
-              playerPhysics.vx = Math.min(playerPhysics.vx, 1.2 * (1.0 - pushRatio));
+              playerPhysics.x = ent.x - minDist;
+              playerPhysics.vx = Math.min(playerPhysics.vx, ent.vx);
               if (playerPhysics.vx < 0) playerPhysics.vx = 0;
             } else {
               // Solid immovable wall
-              playerPhysics.x -= overlap;
+              playerPhysics.x = ent.x - minDist;
               if (playerPhysics.vx > 0) playerPhysics.vx = 0;
             }
           } else {
             // Player is to the right of entity, pushing LEFT
             if (ent.pushable) {
-              const pushSpeed = Math.max(-playerPhysics.vx, 2.8) * pushRatio;
+              const pushSpeed = Math.max(-playerPhysics.vx * 0.8, 1.8) * pushRatio;
               ent.x -= overlap * pushRatio;
               ent.vx = -pushSpeed;
               ent.onPushed(-1, pushSpeed);
 
-              playerPhysics.x += overlap * (1.0 - pushRatio);
-              playerPhysics.vx = Math.max(playerPhysics.vx, -1.2 * (1.0 - pushRatio));
+              playerPhysics.x = ent.x + minDist;
+              playerPhysics.vx = Math.max(playerPhysics.vx, ent.vx);
               if (playerPhysics.vx > 0) playerPhysics.vx = 0;
             } else {
               // Solid immovable wall
-              playerPhysics.x += overlap;
+              playerPhysics.x = ent.x + minDist;
               if (playerPhysics.vx < 0) playerPhysics.vx = 0;
             }
           }
@@ -422,13 +520,14 @@ export class EntityManager {
               const pTopY = plat.y + plat.height * 0.5;
               const pMinY = plat.y - plat.height * 0.5;
 
-              if (ent.y < pTopY - 0.08 && ent.y + ent.height > pMinY + 0.08) {
-                if (dx > 0 && ent.x + ent.halfW > pMinX && ent.x < plat.x) {
+              const platEffectiveH = ent.height * Math.max(1.0, ent.scaleY);
+              if (ent.y < pTopY - 0.08 && ent.y + platEffectiveH > pMinY + 0.08) {
+                if (dx > 0 && ent.x + ent.halfW > pMinX && ent.x < pMaxX) {
                   ent.x = pMinX - ent.halfW;
                   ent.vx = 0;
                   playerPhysics.x = ent.x - minDist;
                   playerPhysics.vx = 0;
-                } else if (dx < 0 && ent.x - ent.halfW < pMaxX && ent.x > plat.x) {
+                } else if (dx < 0 && ent.x - ent.halfW < pMaxX && ent.x > pMinX) {
                   ent.x = pMaxX + ent.halfW;
                   ent.vx = 0;
                   playerPhysics.x = ent.x + minDist;
@@ -439,6 +538,7 @@ export class EntityManager {
           }
 
           ent.applyTransform();
+          this.resolveEntityCollisions();
         }
       }
     }

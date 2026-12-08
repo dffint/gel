@@ -17,6 +17,17 @@ export class LevelLoader {
   }
 
   async loadJSON(url) {
+    let finalUrl = url;
+    if (finalUrl && !finalUrl.startsWith('http') && !finalUrl.startsWith('/') && !finalUrl.startsWith('./')) {
+      if (finalUrl.endsWith('.sidecar.json') && !finalUrl.startsWith('sidecar/')) {
+        finalUrl = 'sidecar/' + finalUrl;
+      }
+    }
+    try {
+      const res = await fetch(finalUrl);
+      if (res.ok) return await res.json();
+    } catch (_) {}
+
     const res = await fetch(url);
     if (!res.ok) throw new Error(`Failed to load ${url}: ${res.statusText}`);
     return res.json();
@@ -232,18 +243,22 @@ export class LevelLoader {
         if (ent.source) {
           const model = await this.loadGLB(ent.source);
           model.position.set(ent.position[0], ent.position[1], ent.position[2] || 0);
-          if (ent.scale) model.scale.set(...ent.scale);
+          if (ent.scale) {
+            model.scale.set(...ent.scale);
+            model.userData.baseScale = new THREE.Vector3(...ent.scale);
+          } else {
+            model.userData.baseScale = new THREE.Vector3(1, 1, 1);
+          }
           if (ent.rotation) model.rotation.set(...ent.rotation);
 
-          model.userData = {
+          Object.assign(model.userData, {
             role: ent.role,
             id: ent.id,
             config: ent,
             behavior: ent.behavior || 'idle_bob',
             baseY: ent.position[1],
-            phaseOffset: Math.random() * Math.PI * 2,
-            originalSize: model.userData?.originalSize
-          };
+            phaseOffset: Math.random() * Math.PI * 2
+          });
 
           result.npcs.push(model);
           result.entities.push(model);

@@ -209,15 +209,31 @@ export class ViewLoop {
     const newHero = this.heroes[index];
 
     // 1. Leave the old hero in the world as a solid interactive companion entity
+    let oldEntity = null;
+    let oldHalfW = 1.1;
     if (oldHero?.mesh) {
       const oldHeroId = `hero_${oldHero.id}`;
       this.entityManager.removeEntity(oldHeroId);
 
-      const oldWidth = oldHero.sidecar?.collider?.size?.[0] || (oldHero.id === 'ellie' ? 1.2 : 0.85);
-      const oldHeight = oldHero.sidecar?.collider?.size?.[1] || (oldHero.id === 'ellie' ? 1.3 : 1.05);
-      const oldMass = oldHero.config?.mass || oldHero.sidecar?.physics?.mass || (oldHero.id === 'ellie' ? 3.4 : 0.85);
+      const origSize = oldHero.mesh.userData?.originalSize || (oldHero.mesh.children?.[0]?.userData?.originalSize) || new THREE.Vector3(2.2, 2.35, 0.6);
+      const scale = oldHero.mesh.scale || new THREE.Vector3(1, 1, 1);
+      const geomW = origSize.x * Math.abs(scale.x) * 0.98;
+      const geomH = origSize.y * Math.abs(scale.y) * 0.98;
 
-      const oldEntity = this.entityManager.registerEntity({
+      let oldWidth = oldHero.sidecar?.collider?.size?.[0] ? oldHero.sidecar.collider.size[0] * Math.abs(scale.x) : null;
+      let oldHeight = oldHero.sidecar?.collider?.size?.[1] ? oldHero.sidecar.collider.size[1] * Math.abs(scale.y) : null;
+
+      if (!oldWidth || (origSize.x > 1.0 && oldWidth < geomW * 0.85)) {
+        oldWidth = geomW;
+      }
+      if (!oldHeight || (origSize.y > 1.0 && oldHeight < geomH * 0.85)) {
+        oldHeight = geomH;
+      }
+      oldHalfW = oldWidth * 0.5;
+
+      const oldMass = oldHero.config?.mass || oldHero.sidecar?.physics?.mass || (oldHero.id === 'ellie' ? 3.4 : 1.0);
+
+      oldEntity = this.entityManager.registerEntity({
         id: oldHeroId,
         name: oldHero.name,
         role: 'hero_companion',
@@ -250,6 +266,11 @@ export class ViewLoop {
     this.activeHeroIndex = index;
     this.level.player = newHero;
 
+    // Calculate new hero metrics
+    const newOrig = newHero?.mesh?.userData?.originalSize || (newHero?.mesh?.children?.[0]?.userData?.originalSize) || new THREE.Vector3(2.2, 2.35, 0.6);
+    const newScaleX = Math.abs(newHero?.config?.scale?.[0] || newHero?.mesh?.scale?.x || 1);
+    const newHalfW = (newHero?.sidecar?.collider?.size?.[0] ? newHero.sidecar.collider.size[0] * newScaleX : newOrig.x * newScaleX * 0.98) * 0.5;
+
     // Check if new hero is already an active entity in the scene
     const newHeroId = `hero_${newHero.id}`;
     const existingEntity = this.entityManager.entities.find(
@@ -268,9 +289,48 @@ export class ViewLoop {
       this.physics.squash = -0.3;
       this.physics.squashVel = 4.0;
       this.entityManager.removeEntity(existingEntity.id);
+
+      // Separate from old hero if overlapping
+      if (oldEntity) {
+        const curDist = Math.abs(this.physics.x - oldEntity.x);
+        const minDist = oldHalfW + newHalfW + 0.15;
+        if (curDist < minDist) {
+          const shift = minDist - curDist;
+          if (this.physics.x >= oldEntity.x) {
+            this.physics.x += shift;
+          } else {
+            this.physics.x -= shift;
+          }
+        }
+      }
     } else {
-      // Spawn new hero right beside current position on the same ground level
-      const offset = (this.physics.facing || 1) * 1.1;
+      // Spawn new hero right beside current position with adequate separation
+      const separation = oldHalfW + newHalfW + 0.25;
+      const facing = this.physics.facing || 1;
+      let offset = facing * separation;
+
+      // Safe wall check for spawn position
+      const candidateX = this.physics.x + offset;
+      let blocked = false;
+      if (this.level?.platforms) {
+        for (const plat of this.level.platforms) {
+          if (plat.isEntity) continue;
+          const pMinX = plat.x - plat.width * 0.5;
+          const pMaxX = plat.x + plat.width * 0.5;
+          const pTopY = plat.y + plat.height * 0.5;
+          const pMinY = plat.y - plat.height * 0.5;
+          if (this.physics.y < pTopY - 0.1 && (this.physics.y + 2.0) > pMinY + 0.1) {
+            if (candidateX + newHalfW > pMinX && candidateX - newHalfW < pMaxX) {
+              blocked = true;
+              break;
+            }
+          }
+        }
+      }
+      if (blocked) {
+        offset = -facing * separation;
+      }
+
       this.physics.x = this.physics.x + offset;
       // y, isGrounded, and currentPlatform stay at the current standing level
       this.physics.vx = 0;
@@ -289,15 +349,20 @@ export class ViewLoop {
 
     // Apply new hero sidecar physics & orientation configuration
     if (newHero.sidecar) {
-      this.physics.applySidecarConfig(newHero.sidecar, newHero.config);
+      this.physics.applySidecarConfig(newHero.sidecar, newHero.config, newHero.mesh);
     } else if (newHero.config) {
-      this.physics.applySidecarConfig(null, newHero.config);
+      this.physics.applySidecarConfig(null, newHero.config, newHero.mesh);
     }
     if (newHero.mesh?.userData?.centerOfGravity) {
       this.physics.options.centerOfGravity = newHero.mesh.userData.centerOfGravity;
     }
 
     // Update mesh transforms and trigger swap squish pop
+    this.physics.applyTransformToMesh(newHero.mesh);
+
+    // Resolve any initial hero-to-hero contacts immediately
+    this.entityManager.resolveEntityCollisions();
+    this.entityManager.resolvePlayerCollisions(this.physics, 0.016);
     this.physics.applyTransformToMesh(newHero.mesh);
 
     if (this.onHeroChange) {
@@ -333,9 +398,9 @@ export class ViewLoop {
 
     // Apply player sidecar physics & orientation config
     if (this.level.player?.sidecar) {
-      this.physics.applySidecarConfig(this.level.player.sidecar, this.level.player.config);
+      this.physics.applySidecarConfig(this.level.player.sidecar, this.level.player.config, this.level.player.mesh);
     } else if (this.level.player?.config) {
-      this.physics.applySidecarConfig(null, this.level.player.config);
+      this.physics.applySidecarConfig(null, this.level.player.config, this.level.player.mesh);
     }
     if (this.level.player?.mesh?.userData?.centerOfGravity) {
       this.physics.options.centerOfGravity = this.level.player.mesh.userData.centerOfGravity;
