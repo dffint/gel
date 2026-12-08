@@ -466,6 +466,7 @@
         el.classList.toggle('active', i === index);
       });
       hudTitle.textContent = `${hero.icon || '🧸'} ${hero.name}`;
+      btnWaddle.classList.toggle('active', viewLoop.physics.repertoire.locomotionMode === 'waddle');
       localStorage.setItem('mojinator_active_hero', hero.id);
     };
 
@@ -542,6 +543,7 @@
             viewLoop.switchHero(targetHeroIndex);
           }
           hudTitle.textContent = `${level.heroes[targetHeroIndex].icon || '🧸'} ${level.heroes[targetHeroIndex].name}`;
+          btnWaddle.classList.toggle('active', viewLoop.physics.repertoire.locomotionMode === 'waddle');
         }
 
         loadingEl.classList.add('fade-out');

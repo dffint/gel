@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { computeModelMetrics } from './geometry-utils.js';
 
 export class LevelLoader {
   constructor() {
@@ -23,7 +24,21 @@ export class LevelLoader {
 
   async loadGLB(url) {
     if (this.modelCache.has(url)) {
-      return this.modelCache.get(url).clone(true);
+      const cached = this.modelCache.get(url);
+      const cloned = cached.clone(true);
+      const clonedMeshes = [];
+      cloned.traverse((child) => {
+        if (child.isMesh && child.geometry) {
+          child.geometry = child.geometry.clone();
+          child.userData.basePositions = new Float32Array(child.geometry.attributes.position.array);
+          child.userData.boundingBox = child.geometry.boundingBox?.clone() || new THREE.Box3().setFromBufferAttribute(child.geometry.attributes.position);
+          clonedMeshes.push(child);
+        }
+      });
+      cloned.userData.meshes = clonedMeshes;
+      cloned.userData.centerOfGravity = cached.userData.centerOfGravity?.clone();
+      cloned.userData.originalSize = cached.userData.originalSize?.clone();
+      return cloned;
     }
 
     return new Promise((resolve, reject) => {
@@ -32,15 +47,8 @@ export class LevelLoader {
         (gltf) => {
           const root = gltf.scene;
 
-          // Normalize model: Center X/Z and align feet at Y = 0
-          const box = new THREE.Box3().setFromObject(root);
-          const size = box.getSize(new THREE.Vector3());
-          const center = box.getCenter(new THREE.Vector3());
-
-          // Offset children so pivot is bottom-center
-          root.position.x -= center.x;
-          root.position.z -= center.z;
-          root.position.y -= box.min.y;
+          // Normalize model: Center X/Z, feet at Y = 0, calculate true center of gravity, and cache basePositions
+          const metrics = computeModelMetrics(root);
 
           // Enable shadows and vinyl material tune
           root.traverse((child) => {
@@ -57,10 +65,26 @@ export class LevelLoader {
           // Wrap in an entity group
           const wrapper = new THREE.Group();
           wrapper.add(root);
-          wrapper.userData.originalSize = size;
+          wrapper.userData.originalSize = metrics.size;
+          wrapper.userData.centerOfGravity = metrics.centerOfGravity;
+          wrapper.userData.meshes = metrics.meshes;
 
           this.modelCache.set(url, wrapper);
-          resolve(wrapper.clone(true));
+
+          const cloned = wrapper.clone(true);
+          const clonedMeshes = [];
+          cloned.traverse((child) => {
+            if (child.isMesh && child.geometry) {
+              child.geometry = child.geometry.clone();
+              child.userData.basePositions = new Float32Array(child.geometry.attributes.position.array);
+              child.userData.boundingBox = child.geometry.boundingBox?.clone() || new THREE.Box3().setFromBufferAttribute(child.geometry.attributes.position);
+              clonedMeshes.push(child);
+            }
+          });
+          cloned.userData.meshes = clonedMeshes;
+          cloned.userData.centerOfGravity = metrics.centerOfGravity.clone();
+          cloned.userData.originalSize = metrics.size.clone();
+          resolve(cloned);
         },
         undefined,
         (err) => reject(err)

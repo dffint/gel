@@ -594,6 +594,7 @@
     import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
     import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
     import { BouncePhysicsController } from './js/engine/physics.js';
+    import { computeModelMetrics } from './js/engine/geometry-utils.js';
     import { SIDECAR_SCHEMA } from './js/schema/sidecar-schema.js';
     import './js/ui/registry-tree.js';
 
@@ -803,6 +804,7 @@
           sidecarTree.data = currentSidecar;
           physics.applySidecarConfig(currentSidecar);
         }
+        mvWaddle.classList.toggle('active', physics.repertoire.locomotionMode === 'waddle');
       } catch (err) {
         console.warn('Could not load sidecar:', err);
       }
@@ -819,13 +821,9 @@
 
       gltfLoader.load(url, (gltf) => {
         const root = gltf.scene;
-        const box = new THREE.Box3().setFromObject(root);
-        const center = box.getCenter(new THREE.Vector3());
 
-        // Align pivot at bottom-center
-        root.position.x -= center.x;
-        root.position.z -= center.z;
-        root.position.y -= box.min.y;
+        // Compute metrics, center bottom-pivot, calculate true CoG, and cache base positions
+        const metrics = computeModelMetrics(root);
 
         root.traverse((child) => {
           if (child.isMesh) {
@@ -842,9 +840,13 @@
 
         currentMesh = new THREE.Group();
         currentMesh.add(root);
+        currentMesh.userData.centerOfGravity = metrics.centerOfGravity;
+        currentMesh.userData.originalSize = metrics.size;
+        currentMesh.userData.meshes = metrics.meshes;
         scene.add(currentMesh);
 
-        // Reset physics
+        // Reset physics with true physical CoG
+        physics.options.centerOfGravity = metrics.centerOfGravity;
         physics.x = 0;
         physics.y = 0;
         physics.z = 0;
@@ -1054,8 +1056,12 @@
       const dt = Math.min(clock.getDelta(), 0.05);
 
       if (currentMesh) {
-        // Ground physics update
-        physics.update(dt, { left: false, right: false }, groundPlatform);
+        // Ground physics update with showcase mode for studio when waddle is active
+        const isShowcaseWaddle = physics.repertoire.locomotionMode === 'waddle';
+        physics.update(dt, { left: false, right: false }, groundPlatform, {
+          mesh: currentMesh,
+          showcase: isShowcaseWaddle
+        });
         physics.applyTransformToMesh(currentMesh);
       }
 

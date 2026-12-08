@@ -153,6 +153,11 @@ export const SIDECAR_SCHEMA = {
     max: 12.0,
     step: 0.2
   },
+  'physics.centerOfGravity': {
+    label: 'Center of Gravity Pivot [X, Y, Z]',
+    type: 'vec3',
+    description: 'Physical center of mass around which acrobatic flips rotate'
+  },
   'collider.type': {
     label: 'Collider Type',
     type: 'select',

@@ -289,6 +289,9 @@ export class ViewLoop {
     } else if (newHero.config) {
       this.physics.applySidecarConfig(null, newHero.config);
     }
+    if (newHero.mesh?.userData?.centerOfGravity) {
+      this.physics.options.centerOfGravity = newHero.mesh.userData.centerOfGravity;
+    }
 
     // Update mesh transforms and trigger swap squish pop
     this.physics.applyTransformToMesh(newHero.mesh);
@@ -329,6 +332,9 @@ export class ViewLoop {
       this.physics.applySidecarConfig(this.level.player.sidecar, this.level.player.config);
     } else if (this.level.player?.config) {
       this.physics.applySidecarConfig(null, this.level.player.config);
+    }
+    if (this.level.player?.mesh?.userData?.centerOfGravity) {
+      this.physics.options.centerOfGravity = this.level.player.mesh.userData.centerOfGravity;
     }
 
     // Spawn player mesh
@@ -412,7 +418,7 @@ export class ViewLoop {
 
       // 3. Update Player Physics & Squash
       if (this.level?.player?.mesh) {
-        this.physics.update(dt, this.input, allPlatforms);
+        this.physics.update(dt, this.input, allPlatforms, { mesh: this.level.player.mesh });
 
         // 4. Resolve 2-way solid collisions (side pushing, momentum transfer, stacking follow)
         this.entityManager.resolvePlayerCollisions(this.physics, dt);

@@ -81,8 +81,14 @@ export class BouncePhysicsController {
                          heroConfig?.naturalFacing ||
                          'right';
 
+    if (sidecar?.physics?.centerOfGravity) {
+      this.options.centerOfGravity = sidecar.physics.centerOfGravity;
+    } else if (heroConfig?.centerOfGravity) {
+      this.options.centerOfGravity = heroConfig.centerOfGravity;
+    }
+
     if (sidecar?.locomotion) {
-      this.repertoire.setLocomotion(sidecar.locomotion);
+      this.repertoire.setLocomotion(sidecar.locomotion, this._activeMesh);
     }
 
     this.updateTargetRotation();
@@ -122,7 +128,7 @@ export class BouncePhysicsController {
   }
 
   setLocomotion(mode) {
-    this.repertoire.setLocomotion(mode);
+    this.repertoire.setLocomotion(mode, this._activeMesh);
     if (this.onAcrobaticAction) {
       this.onAcrobaticAction('locomotion', `🚶 Mode: ${mode}`);
     }
@@ -134,14 +140,15 @@ export class BouncePhysicsController {
     return next;
   }
 
-  update(dt, input, platforms = []) {
+  update(dt, input, platforms = [], extraContext = {}) {
     const opts = this.options;
     const prevX = this.x;
 
     // 1. Update Move Repertoire (handles horizontal velocity, waddle, acrobatic offsets)
     this.moveOffsets = this.repertoire.update(dt, this, input, {
-      mesh: this._activeMesh,
-      platforms
+      mesh: extraContext.mesh || this._activeMesh,
+      platforms,
+      ...extraContext
     }) || this.moveOffsets;
 
     // Apply horizontal translation

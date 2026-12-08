@@ -33,9 +33,14 @@ export class MoveRepertoire {
     };
   }
 
-  setLocomotion(mode) {
+  setLocomotion(mode, mesh = null) {
     if (mode === 'slide' || mode === 'waddle' || mode === 'hybrid') {
+      const prev = this.locomotionMode;
       this.locomotionMode = mode;
+      if (prev === 'waddle' && mode !== 'waddle') {
+        if (mesh) this.waddle.resetVertexWaddle(mesh);
+        this.waddle.isActive = false;
+      }
     }
   }
 
@@ -67,6 +72,9 @@ export class MoveRepertoire {
         combined.offsetY += waddleOffsets.offsetY || 0;
         combined.rotX += waddleOffsets.rotX || 0;
       }
+    } else if (this.waddle.isActive || context.mesh?.userData?._wasWaddling) {
+      this.waddle.resetVertexWaddle(context.mesh || physics._activeMesh);
+      this.waddle.isActive = false;
     }
 
     // 2. Acrobatic & Action passes
