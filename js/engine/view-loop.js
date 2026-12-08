@@ -523,8 +523,8 @@ export class ViewLoop {
       const entitySurfaces = this.entityManager.getPlatformSurfaces();
       const allPlatforms = [...this.level.platforms, ...entitySurfaces];
 
-      // 2. Update Dynamic Entities (gravity, platforms, stacking, squishy elasticity)
-      this.entityManager.update(dt, this.level.platforms);
+      // 2. Update Dynamic Entities (gravity, platforms, stacking, squishy elasticity, sentry AI)
+      this.entityManager.update(dt, this.level.platforms, this.physics);
 
       // 3. Update Player Physics & Squash
       if (this.level?.player?.mesh) {

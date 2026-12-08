@@ -67,6 +67,30 @@ export class DynamicEntity {
     this.idlePhase = Math.random() * Math.PI * 2;
     this.behavior = config.behavior || 'idle_bob';
     this.facing = config.facing || 1;
+    this.naturalFacing = config.naturalFacing || (
+      config.source?.includes('mrmeow') ? 'left' :
+      config.source?.includes('ellie') ? 'left' :
+      config.source?.includes('inky') ? 'right' : null
+    );
+
+    const bType = typeof this.behavior === 'string' ? this.behavior : (this.behavior.type || 'idle_bob');
+    this.behaviorType = bType;
+
+    // Sentry / Patrol configuration
+    const bObj = typeof this.behavior === 'object' ? this.behavior : {};
+    this.sentrySpeed = bObj.speed !== undefined ? bObj.speed : 1.5;
+    this.sentryMinX = bObj.minX !== undefined ? bObj.minX : -Infinity;
+    this.sentryMaxX = bObj.maxX !== undefined ? bObj.maxX : Infinity;
+    this.sentryTurnAtLedges = bObj.turnAtLedges !== false;
+    this.sentryPauseAtEnds = bObj.pauseAtEnds !== undefined ? bObj.pauseAtEnds : 1.2;
+    this.sentryAlertDistance = bObj.alertDistance !== undefined ? bObj.alertDistance : 3.5;
+    this.sentryAlertAction = bObj.alertAction || 'curious_stand';
+
+    // Sentry runtime state
+    this.sentryState = 'patrol_walk'; // 'patrol_walk' | 'patrol_pause' | 'alert'
+    this.sentryPauseTimer = 0;
+    this.walkPhase = Math.random() * Math.PI * 2;
+    this.stuckTimer = 0;
 
     // Base rotations
     this.baseRotX = (mesh && mesh.rotation) ? mesh.rotation.x : 0;
@@ -91,6 +115,10 @@ export class DynamicEntity {
     const impactFactor = playerPhysics.acrobaticMode === 'slam' ? 2.2 : 1.0;
     this.squash = -0.32 * impactFactor;
     this.squashVel = -5.5 * impactFactor;
+
+    if (this.behaviorType === 'sentry' || this.behaviorType === 'patrol') {
+      this.sentryState = 'patrol_walk';
+    }
   }
 
   onPushed(direction, pushSpeed) {
@@ -104,12 +132,15 @@ export class DynamicEntity {
 
     // Compressive braced posture on initial shove with debounce (never stretch tall)
     if (this.pushCooldown <= 0) {
-      this.pushCooldown = 0.22;
+      this.pushCooldown = 0.28;
       this.tiltZ = -direction * 0.12;
       if (this.squash > -0.06) {
         this.squash = -0.05;
         this.squashVel = -0.8;
       }
+    }
+    if (this.behaviorType === 'sentry' || this.behaviorType === 'patrol') {
+      this.sentryState = 'patrol_walk';
     }
   }
 
@@ -127,16 +158,21 @@ export class DynamicEntity {
     };
   }
 
-  update(dt, platforms = [], allEntities = [], gravity = 28.0, friction = 22.0) {
+  update(dt, platforms = [], allEntities = [], gravity = 28.0, friction = 22.0, playerPhysics = null) {
     this.prevX = this.x;
     this.prevY = this.y;
 
+    // Autonomous behavior updates (Sentry patrol, alert, curious stand)
+    this.updateBehavior(dt, platforms, playerPhysics);
+
     // 1. Horizontal movement & friction
     this.x += this.vx * dt;
-    if (this.vx > 0) {
-      this.vx = Math.max(0, this.vx - friction * dt);
-    } else if (this.vx < 0) {
-      this.vx = Math.min(0, this.vx + friction * dt);
+    if (this.pushCooldown > 0 || (this.behaviorType !== 'sentry' && this.behaviorType !== 'patrol')) {
+      if (this.vx > 0) {
+        this.vx = Math.max(0, this.vx - friction * dt);
+      } else if (this.vx < 0) {
+        this.vx = Math.min(0, this.vx + friction * dt);
+      }
     }
 
     // Horizontal wall collisions against static platforms
@@ -290,15 +326,148 @@ export class DynamicEntity {
     this.squashVel += springForce * dt;
     this.squash += this.squashVel * dt;
 
-    // 6. Curious Stand Behavior (standing up on hind legs)
-    if (this.behavior === 'curious_stand') {
+    // 6. Stand on Hind Legs Progression (curious_stand or sentry alert)
+    const standSpeed = this.targetStandProgress > this.standProgress ? 4.0 : 6.0;
+    this.standProgress += (this.targetStandProgress - this.standProgress) * Math.min(1.0, dt * standSpeed);
+
+    if (this.standProgress > 0.005) {
+      this.standGazePhase += dt * 2.5;
+      this.rotYOffset = Math.sin(this.standGazePhase) * 0.22 * this.standProgress;
+      this.rotXOffset = -0.06 * this.standProgress;
+    } else {
+      this.standProgress = 0;
+      this.rotXOffset = 0;
+    }
+
+    // Clamp NPC scale tightly: allows compressive squash from landing/shove, prevents ballooning
+    const baseScaleY = THREE.MathUtils.clamp(1 + this.squash, 0.65, 1.06);
+    const standScaleY = 1.0 + this.standProgress * 0.32;
+    this.scaleY = baseScaleY * standScaleY;
+    this.scaleXZ = (1 / Math.sqrt(baseScaleY)) * (1 / Math.sqrt(standScaleY));
+
+    this.applyTransform();
+  }
+
+  updateBehavior(dt, platforms = [], playerPhysics = null) {
+    if (this.behaviorType === 'sentry' || this.behaviorType === 'patrol') {
+      if (this.pushCooldown > 0) {
+        this.targetStandProgress = 0.0;
+        return;
+      }
+      if (!this.isGrounded) {
+        this.targetStandProgress = 0.0;
+        return;
+      }
+
+      // 1. Proximity Alert Check
+      let inAlert = false;
+      if (playerPhysics) {
+        const dx = playerPhysics.x - this.x;
+        const dy = playerPhysics.y - this.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist <= this.sentryAlertDistance && Math.abs(dy) < 2.0) {
+          inAlert = true;
+          this.sentryState = 'alert';
+          this.vx = 0;
+
+          if (Math.abs(dx) > 0.2) {
+            this.facing = dx > 0 ? 1 : -1;
+          }
+
+          if (this.sentryAlertAction === 'curious_stand') {
+            let headroomClear = true;
+            const targetHeadY = this.y + this.height * 1.34;
+            for (const plat of platforms) {
+              if (plat.isEntity || plat.entity === this) continue;
+              const pMinX = plat.x - plat.width * 0.5;
+              const pMaxX = plat.x + plat.width * 0.5;
+              const pMinY = plat.y - plat.height * 0.5;
+              if (this.x + this.halfW > pMinX && this.x - this.halfW < pMaxX) {
+                if (pMinY > this.y + this.height * 0.5 && pMinY < targetHeadY + 0.1) {
+                  headroomClear = false;
+                  break;
+                }
+              }
+            }
+            if (headroomClear) {
+              this.targetStandProgress = 1.0;
+            }
+          }
+        }
+      }
+
+      if (!inAlert) {
+        if (this.sentryState === 'alert') {
+          this.targetStandProgress = 0.0;
+          this.sentryState = 'patrol_pause';
+          this.sentryPauseTimer = 0.8;
+        }
+
+        this.targetStandProgress = 0.0;
+
+        if (this.sentryState === 'patrol_walk') {
+          this.vx = this.facing * this.sentrySpeed;
+          this.walkPhase += dt * (this.sentrySpeed * 5.0);
+          this.tiltZ = -this.facing * (Math.sin(this.walkPhase) * 0.10);
+
+          // Ledge Raycast Probe ahead
+          if (this.sentryTurnAtLedges && this.isGrounded) {
+            const probeX = this.x + this.facing * (this.halfW + 0.28);
+            let hasFloorAhead = false;
+
+            for (const plat of platforms) {
+              if (plat.isEntity || plat.entity === this) continue;
+              const pMinX = plat.x - plat.width * 0.5;
+              const pMaxX = plat.x + plat.width * 0.5;
+              const pTopY = plat.y + plat.height * 0.5;
+
+              if (probeX >= pMinX && probeX <= pMaxX && Math.abs(this.y - pTopY) < 0.45) {
+                hasFloorAhead = true;
+                break;
+              }
+            }
+
+            if (!hasFloorAhead) {
+              this.vx = 0;
+              this.sentryState = 'patrol_pause';
+              this.sentryPauseTimer = this.sentryPauseAtEnds;
+            }
+          }
+
+          // MinX / MaxX Bounds
+          if (this.facing > 0 && this.x >= this.sentryMaxX) {
+            this.x = this.sentryMaxX;
+            this.vx = 0;
+            this.sentryState = 'patrol_pause';
+            this.sentryPauseTimer = this.sentryPauseAtEnds;
+          } else if (this.facing < 0 && this.x <= this.sentryMinX) {
+            this.x = this.sentryMinX;
+            this.vx = 0;
+            this.sentryState = 'patrol_pause';
+            this.sentryPauseTimer = this.sentryPauseAtEnds;
+          }
+        } else if (this.sentryState === 'patrol_pause') {
+          this.vx = 0;
+          this.tiltZ *= 0.8;
+          this.sentryPauseTimer -= dt;
+
+          const progress = 1.0 - (this.sentryPauseTimer / Math.max(0.1, this.sentryPauseAtEnds));
+          this.rotYOffset = Math.sin(progress * Math.PI * 2) * 0.22;
+
+          if (this.sentryPauseTimer <= 0) {
+            this.facing = -this.facing;
+            this.rotYOffset = 0;
+            this.sentryState = 'patrol_walk';
+          }
+        }
+      }
+    } else if (this.behaviorType === 'curious_stand') {
       const isCalmAndGrounded = this.isGrounded && this.pushCooldown <= 0 && Math.abs(this.vx) < 0.2;
 
       if (isCalmAndGrounded) {
         if (this.targetStandProgress === 0) {
           this.standTimer -= dt;
           if (this.standTimer <= 0) {
-            // Check overhead ceiling clearance before standing tall
             let headroomClear = true;
             const targetHeadY = this.y + this.height * 1.34;
             for (const plat of platforms) {
@@ -329,36 +498,9 @@ export class DynamicEntity {
           }
         }
       } else {
-        // Drop down if pushed or falling
         this.targetStandProgress = 0.0;
       }
-
-      // Smoothly transition stand progress
-      const standSpeed = this.targetStandProgress > this.standProgress ? 4.0 : 6.0;
-      this.standProgress += (this.targetStandProgress - this.standProgress) * Math.min(1.0, dt * standSpeed);
-
-      if (this.standProgress > 0.005) {
-        this.standGazePhase += dt * 2.5;
-        this.rotYOffset = Math.sin(this.standGazePhase) * 0.22 * this.standProgress;
-        this.rotXOffset = -0.06 * this.standProgress;
-      } else {
-        this.standProgress = 0;
-        this.rotYOffset = 0;
-        this.rotXOffset = 0;
-      }
-    } else {
-      this.standProgress = 0;
-      this.rotYOffset = 0;
-      this.rotXOffset = 0;
     }
-
-    // Clamp NPC scale tightly: allows compressive squash from landing/shove, prevents ballooning
-    const baseScaleY = THREE.MathUtils.clamp(1 + this.squash, 0.65, 1.06);
-    const standScaleY = 1.0 + this.standProgress * 0.32;
-    this.scaleY = baseScaleY * standScaleY;
-    this.scaleXZ = (1 / Math.sqrt(baseScaleY)) * (1 / Math.sqrt(standScaleY));
-
-    this.applyTransform();
   }
 
   applyTransform() {
@@ -375,9 +517,13 @@ export class DynamicEntity {
     if (this.rotXOffset !== undefined) {
       this.mesh.rotation.x = this.baseRotX + this.rotXOffset;
     }
-    if (this.rotYOffset !== undefined) {
-      this.mesh.rotation.y = this.baseRotY + this.rotYOffset;
+    let facingRotY = 0;
+    if (this.naturalFacing) {
+      facingRotY = (this.naturalFacing === 'left')
+        ? (this.facing > 0 ? Math.PI : 0)
+        : (this.facing > 0 ? 0 : Math.PI);
     }
+    this.mesh.rotation.y = this.baseRotY + facingRotY + (this.rotYOffset || 0);
   }
 }
 
@@ -411,11 +557,12 @@ export class EntityManager {
       .map((e) => e.getPlatformCollider());
   }
 
-  update(dt, platforms = []) {
+  update(dt, platforms = [], playerPhysics = null) {
     this.platforms = platforms;
-    // 1. Update individual entity physics (gravity, platforms, stacking)
+    this.playerPhysics = playerPhysics;
+    // 1. Update individual entity physics (gravity, platforms, stacking, sentry/follower behaviors)
     for (const ent of this.entities) {
-      ent.update(dt, platforms, this.entities);
+      ent.update(dt, platforms, this.entities, 28.0, 22.0, playerPhysics);
     }
 
     // 2. Resolve Entity-to-Entity horizontal collisions (Chain pushing!)

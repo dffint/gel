@@ -7,7 +7,7 @@
     "start": "bun run server.ts",
     "dev": "bun --watch server.ts",
     "svg2glb": "bun run svg2glb.js",
-    "test": "node tests/test-collision.mjs"
+    "test": "node tests/test-collision.mjs && node tests/test-sentry.mjs"
   },
   "devDependencies": {
     "three": "^0.187.0"
