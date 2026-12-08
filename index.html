@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mojinator Studio Lab - 3D Toy Forge & Registry</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      overflow: hidden;
+      background: #111116;
+      color: #f1f1f8;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      user-select: none;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Chrome / Header */
+    header {
+      height: 52px;
+      background: rgba(18, 18, 25, 0.94);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      z-index: 50;
+      flex-shrink: 0;
+    }
+
+    .header-left, .header-center, .header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.2px;
+      color: #ffffff;
+    }
+
+    .brand .logo-icon {
+      font-size: 20px;
+    }
+
+    .badge-sub {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      background: rgba(59, 130, 246, 0.2);
+      color: #60a5fa;
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      padding: 2px 7px;
+      border-radius: 10px;
+    }
+
+    .nav-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 8px;
+      padding: 6px 12px;
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+      text-decoration: none;
+    }
+
+    .nav-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+
+    .nav-btn.active {
+      background: rgba(59, 130, 246, 0.25);
+      border-color: rgba(59, 130, 246, 0.5);
+      color: #60a5fa;
+    }
+
+    .play-stage-btn {
+      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+      transition: all 0.15s ease;
+      text-decoration: none;
+    }
+
+    .play-stage-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.45);
+    }
+
+    /* Main Workspace */
+    #workspace {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+    }
+
+    #stage-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Floating Model Info Card */
+    #model-info-overlay {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      background: rgba(20, 20, 28, 0.85);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 10px 14px;
+      z-index: 10;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    #info-hero-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #info-hero-stats {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-top: 3px;
+    }
+
+    /* Move Repertoire Bottom Toolbar */
+    #move-toolbar {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(22, 22, 30, 0.88);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 24px;
+      padding: 6px 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      z-index: 20;
+    }
+
+    .move-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #cbd5e1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.12s ease;
+    }
+
+    .move-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+    }
+
+    .move-btn.active {
+      background: rgba(59, 130, 246, 0.3);
+      border-color: rgba(59, 130, 246, 0.5);
+      color: #60a5fa;
+    }
+
+    .key-badge {
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 3px;
+      padding: 1px 4px;
+      font-size: 9px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700;
+    }
+
+    /* Left Drawer: Asset Library & Toy Forge */
+    #drawer-left {
+      position: absolute;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 320px;
+      background: rgba(20, 20, 28, 0.96);
+      backdrop-filter: blur(16px);
+      border-right: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 8px 0 32px rgba(0, 0, 0, 0.5);
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(-100%);
+      transition: transform 0.28s cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    #drawer-left.open {
+      transform: translateX(0);
+    }
+
+    /* Right Drawer: Sidecar Registry */
+    #drawer-right {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 360px;
+      background: rgba(20, 20, 28, 0.96);
+      backdrop-filter: blur(16px);
+      border-left: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: -8px 0 32px rgba(0, 0, 0, 0.5);
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 0.28s cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    #drawer-right.open {
+      transform: translateX(0);
+    }
+
+    .drawer-header {
+      padding: 12px 16px;
+      background: rgba(255, 255, 255, 0.03);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .drawer-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .drawer-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Forge Card */
+    .forge-card {
+      background: rgba(30, 30, 42, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .forge-card-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #38bdf8;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .forge-input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .forge-input {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 12px;
+      color: #ffffff;
+      outline: none;
+    }
+
+    .forge-input:focus {
+      border-color: #38bdf8;
+      background: rgba(255, 255, 255, 0.09);
+    }
+
+    .forge-btn {
+      background: #0284c7;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s ease;
+    }
+
+    .forge-btn:hover {
+      background: #0369a1;
+    }
+
+    /* Drop Zone */
+    .drop-zone {
+      border: 2px dashed rgba(255, 255, 255, 0.15);
+      border-radius: 8px;
+      padding: 12px;
+      text-align: center;
+      font-size: 11px;
+      color: #94a3b8;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.08);
+      color: #e0f2fe;
+    }
+
+    /* Models list */
+    .models-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .model-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 8px;
+      padding: 8px 10px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .model-item:hover {
+      background: rgba(255, 255, 255, 0.07);
+      border-color: rgba(255, 255, 255, 0.15);
+      transform: translateX(2px);
+    }
+
+    .model-item.active {
+      background: rgba(59, 130, 246, 0.2);
+      border-color: rgba(59, 130, 246, 0.5);
+    }
+
+    .model-icon {
+      font-size: 20px;
+      width: 28px;
+      text-align: center;
+    }
+
+    .model-meta {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .model-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: #f1f5f9;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .model-sub {
+      font-size: 10px;
+      color: #64748b;
+    }
+
+    /* Save Sidecar Button */
+    .save-sidecar-btn {
+      background: #10b981;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: background 0.15s ease;
+    }
+
+    .save-sidecar-btn:hover {
+      background: #059669;
+    }
+
+    /* Toast Notification */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: rgba(24, 24, 32, 0.95);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 12px;
+      color: #ffffff;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      z-index: 100;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.25s ease;
+      pointer-events: none;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@latest/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@latest/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Header Chrome -->
+  <header>
+    <div class="header-left">
+      <div class="brand">
+        <span class="logo-icon">🧸</span>
+        <span>Mojinator</span>
+        <span class="badge-sub">Studio Lab</span>
+      </div>
+      <button class="nav-btn" id="btn-toggle-left" title="Toggle Asset Library & Forge (Key 1)">
+        <span>📁 Toy Library</span>
+      </button>
+    </div>
+
+    <div class="header-center">
+      <span id="active-title-pill" style="font-size: 13px; font-weight: 700; color: #f8fafc; display: flex; align-items: center; gap: 6px;">
+        <span>🐙</span> <span>Inky the Octopus</span>
+      </span>
+    </div>
+
+    <div class="header-right">
+      <button class="nav-btn" id="btn-toggle-right" title="Toggle Sidecar Registry Editor (Key 2)">
+        <span>🗂️ Sidecar Registry</span>
+      </button>
+      <a href="/stage.html" class="play-stage-btn" id="btn-play-stage">
+        <span>🎮 Play on Stage ➔</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- Main 3D Viewport & Drawers -->
+  <div id="workspace">
+    <!-- Center 3D Canvas -->
+    <canvas id="stage-canvas"></canvas>
+
+    <!-- Floating Model Info Overlay -->
+    <div id="model-info-overlay">
+      <div id="info-hero-name">🐙 Inky the Octopus</div>
+      <div id="info-hero-stats">smooth-vinyl • 11,562 verts • 520 KB</div>
+    </div>
+
+    <!-- Move Repertoire Toolbar -->
+    <div id="move-toolbar">
+      <button class="move-btn" id="mv-bounce" title="Jump / Squash Bounce (Space)"><span class="key-badge">Space</span> ⬆️ Bounce</button>
+      <button class="move-btn" id="mv-waddle" title="Waddle Bob & Tilt (M)"><span class="key-badge">M</span> 🚶 Waddle</button>
+      <button class="move-btn" id="mv-spin" title="720° Pirouette (E)"><span class="key-badge">E</span> 🌀 Spin</button>
+      <button class="move-btn" id="mv-flip" title="Somersault Flip (F)"><span class="key-badge">F</span> 🤸 Flip</button>
+      <button class="move-btn" id="mv-slam" title="Ground Pound Slam (S)"><span class="key-badge">S</span> 💥 Slam</button>
+      <button class="move-btn" id="mv-turntable" title="Turntable Auto-Rotate (T)"><span class="key-badge">T</span> 🔄 Rotate</button>
+      <button class="move-btn" id="mv-wireframe" title="Toggle Wireframe (W)"><span class="key-badge">W</span> 🕸️ Wire</button>
+    </div>
+
+    <!-- Left Drawer: Toy Forge & Asset Library -->
+    <aside id="drawer-left">
+      <div class="drawer-header">
+        <div class="drawer-title">📁 Toy Forge & Library</div>
+        <button class="nav-btn" id="btn-close-left" style="padding: 2px 8px;">✕</button>
+      </div>
+
+      <div class="drawer-content">
+        <!-- Toy Forge: Enter Emoji or Hex -->
+        <div class="forge-card">
+          <div class="forge-card-title">✨ Forge 3D Emoji Toy</div>
+          <div class="forge-input-row">
+            <input type="text" id="forge-emoji" class="forge-input" placeholder="Emoji / Hex (e.g. 🦊 or 1f98a)" value="🦊" />
+            <input type="text" id="forge-name" class="forge-input" placeholder="Name (e.g. Fox)" value="Fox" />
+          </div>
+          <button class="forge-btn" id="btn-forge">🔨 Forge 3D Model</button>
+
+          <!-- Drag and Drop Zone -->
+          <div class="drop-zone" id="drop-zone">
+            📥 Drop SVG or GLB file here to import
+            <input type="file" id="file-input" accept=".glb,.svg" style="display: none;" />
+          </div>
+        </div>
+
+        <!-- Available Character Models -->
+        <div>
+          <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #94a3b8; margin-bottom: 8px;">
+            Available Models (<span id="models-count">0</span>)
+          </div>
+          <div class="models-list" id="models-list"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Drawer: Sidecar Registry Editor -->
+    <aside id="drawer-right">
+      <div class="drawer-header">
+        <div class="drawer-title">🗂️ Sidecar Registry</div>
+        <div style="display: flex; gap: 6px;">
+          <button class="save-sidecar-btn" id="btn-save-sidecar">💾 Save</button>
+          <button class="nav-btn" id="btn-close-right" style="padding: 2px 8px;">✕</button>
+        </div>
+      </div>
+
+      <div class="drawer-content" style="padding: 10px;">
+        <registry-tree id="sidecar-tree"></registry-tree>
+      </div>
+    </aside>
+  </div>
+
+  <div id="toast">Saved!</div>
+
+  <!-- Component & Studio Logic -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+    import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+    import { BouncePhysicsController } from './js/engine/physics.js';
+    import { SIDECAR_SCHEMA } from './js/schema/sidecar-schema.js';
+    import './js/ui/registry-tree.js';
+
+    // UI Elements
+    const canvas = document.getElementById('stage-canvas');
+    const drawerLeft = document.getElementById('drawer-left');
+    const drawerRight = document.getElementById('drawer-right');
+    const btnToggleLeft = document.getElementById('btn-toggle-left');
+    const btnToggleRight = document.getElementById('btn-toggle-right');
+    const btnCloseLeft = document.getElementById('btn-close-left');
+    const btnCloseRight = document.getElementById('btn-close-right');
+    const modelsListEl = document.getElementById('models-list');
+    const modelsCountEl = document.getElementById('models-count');
+    const sidecarTree = document.getElementById('sidecar-tree');
+    const btnSaveSidecar = document.getElementById('btn-save-sidecar');
+    const btnPlayStage = document.getElementById('btn-play-stage');
+    const activeTitlePill = document.getElementById('active-title-pill');
+    const infoHeroName = document.getElementById('info-hero-name');
+    const infoHeroStats = document.getElementById('info-hero-stats');
+    const toast = document.getElementById('toast');
+
+    // Forge elements
+    const forgeEmoji = document.getElementById('forge-emoji');
+    const forgeName = document.getElementById('forge-name');
+    const btnForge = document.getElementById('btn-forge');
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+
+    // Move buttons
+    const mvBounce = document.getElementById('mv-bounce');
+    const mvWaddle = document.getElementById('mv-waddle');
+    const mvSpin = document.getElementById('mv-spin');
+    const mvFlip = document.getElementById('mv-flip');
+    const mvSlam = document.getElementById('mv-slam');
+    const mvTurntable = document.getElementById('mv-turntable');
+    const mvWireframe = document.getElementById('mv-wireframe');
+
+    // Setup Three.js Scene
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setSize(canvas.clientWidth, canvas.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.2;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x13131a);
+
+    const camera = new THREE.PerspectiveCamera(40, canvas.clientWidth / canvas.clientHeight, 0.1, 100);
+    camera.position.set(0, 1.2, 4.6);
+
+    const controls = new OrbitControls(camera, canvas);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.target.set(0, 0.5, 0);
+
+    // Studio Lighting
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
+    scene.add(ambientLight);
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.4);
+    keyLight.position.set(3.5, 6.0, 4.5);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.width = 1024;
+    keyLight.shadow.mapSize.height = 1024;
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0xffeedd, 0.9);
+    fillLight.position.set(-3, 2, 4);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0x88bbff, 1.5);
+    rimLight.position.set(-4, -1, -5);
+    scene.add(rimLight);
+
+    // Subtle Ground Shadow Plane
+    const floorGeo = new THREE.PlaneGeometry(12, 12);
+    const floorMat = new THREE.ShadowMaterial({ opacity: 0.28 });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = 0;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    // Grid helper
+    const grid = new THREE.GridHelper(10, 20, 0x334155, 0x1e293b);
+    grid.position.y = -0.001;
+    scene.add(grid);
+
+    // GLTF Loader
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@latest/examples/jsm/libs/draco/');
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.setDRACOLoader(dracoLoader);
+    gltfLoader.setMeshoptDecoder(MeshoptDecoder);
+
+    // State
+    let currentModelId = 'inky';
+    let currentModelData = null;
+    let currentMesh = null;
+    let currentSidecar = null;
+    let isWireframe = false;
+    let isTurntable = false;
+    const physics = new BouncePhysicsController();
+    sidecarTree.schema = SIDECAR_SCHEMA;
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2200);
+    }
+
+    // Toggle drawers
+    btnToggleLeft.addEventListener('click', () => {
+      drawerLeft.classList.toggle('open');
+      btnToggleLeft.classList.toggle('active', drawerLeft.classList.contains('open'));
+    });
+    btnCloseLeft.addEventListener('click', () => {
+      drawerLeft.classList.remove('open');
+      btnToggleLeft.classList.remove('active');
+    });
+
+    btnToggleRight.addEventListener('click', () => {
+      drawerRight.classList.toggle('open');
+      btnToggleRight.classList.toggle('active', drawerRight.classList.contains('open'));
+    });
+    btnCloseRight.addEventListener('click', () => {
+      drawerRight.classList.remove('open');
+      btnToggleRight.classList.remove('active');
+    });
+
+    // Resize handling
+    window.addEventListener('resize', () => {
+      camera.aspect = canvas.clientWidth / canvas.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(canvas.clientWidth, canvas.clientHeight);
+    });
+
+    // Load list of models
+    async function loadModelsList() {
+      try {
+        const res = await fetch('/api/models');
+        const models = await res.json();
+        modelsCountEl.textContent = models.length;
+        modelsListEl.innerHTML = '';
+
+        models.forEach((m) => {
+          const item = document.createElement('div');
+          item.className = `model-item ${m.id === currentModelId ? 'active' : ''}`;
+          item.dataset.id = m.id;
+          item.innerHTML = `
+            <div class="model-icon">${m.icon}</div>
+            <div class="model-meta">
+              <div class="model-name">${m.displayName}</div>
+              <div class="model-sub">${m.sizeFormatted} ${m.sidecarUrl ? '• sidecar' : ''}</div>
+            </div>
+          `;
+          item.addEventListener('click', () => {
+            selectModel(m);
+          });
+          modelsListEl.appendChild(item);
+        });
+      } catch (err) {
+        console.error('Failed to load models:', err);
+      }
+    }
+
+    // Select and load model
+    async function selectModel(model) {
+      currentModelId = model.id;
+      currentModelData = model;
+
+      // Update active pills in drawer
+      document.querySelectorAll('.model-item').forEach(el => {
+        el.classList.toggle('active', el.dataset.id === model.id);
+      });
+
+      // Update header & overlays
+      activeTitlePill.innerHTML = `<span>${model.icon}</span> <span>${model.displayName}</span>`;
+      infoHeroName.innerHTML = `${model.icon} ${model.displayName}`;
+      infoHeroStats.textContent = `${model.sizeFormatted} • ${model.filename}`;
+
+      // Update Play button link & localStorage
+      localStorage.setItem('mojinator_active_hero', model.id);
+      btnPlayStage.href = `/stage.html?hero=${model.id}`;
+
+      // Load sidecar
+      try {
+        const sidecarRes = await fetch(`/api/sidecar?id=${model.id}`);
+        if (sidecarRes.ok) {
+          currentSidecar = await sidecarRes.json();
+          sidecarTree.data = currentSidecar;
+          physics.applySidecarConfig(currentSidecar);
+        } else {
+          // Generate default sidecar
+          currentSidecar = {
+            name: model.displayName,
+            glb: model.url.replace(/^\//, ''),
+            naturalFacing: 'right',
+            locomotion: 'slide',
+            extrusion: { technique: 'smooth-vinyl', depthScale: 0.28, resolution: 120, dilate: true },
+            material: { style: 'classic', roughness: 0.16, metalness: 0.05, clearcoat: 0.35, clearcoatRoughness: 0.1 },
+            physics: { jumpVelocity: 7.0, runJumpBoost: 0.22, gravity: 18.0, moveSpeed: 4.8, bounceStiffness: 150, bounceDamping: 11, landingSquash: -0.38, landingSquashVel: 4.2 },
+            collider: { type: 'box', size: [0.85, 1.05, 0.6], offset: [0, 0.52, 0] }
+          };
+          sidecarTree.data = currentSidecar;
+          physics.applySidecarConfig(currentSidecar);
+        }
+      } catch (err) {
+        console.warn('Could not load sidecar:', err);
+      }
+
+      // Load GLB
+      loadGLB(model.url);
+    }
+
+    function loadGLB(url) {
+      if (currentMesh) {
+        scene.remove(currentMesh);
+        currentMesh = null;
+      }
+
+      gltfLoader.load(url, (gltf) => {
+        const root = gltf.scene;
+        const box = new THREE.Box3().setFromObject(root);
+        const center = box.getCenter(new THREE.Vector3());
+
+        // Align pivot at bottom-center
+        root.position.x -= center.x;
+        root.position.z -= center.z;
+        root.position.y -= box.min.y;
+
+        root.traverse((child) => {
+          if (child.isMesh) {
+            child.castShadow = true;
+            child.receiveShadow = true;
+            if (currentSidecar?.material && child.material) {
+              const m = currentSidecar.material;
+              if (m.roughness !== undefined) child.material.roughness = m.roughness;
+              if (m.metalness !== undefined) child.material.metalness = m.metalness;
+              if (m.clearcoat !== undefined) child.material.clearcoat = m.clearcoat;
+            }
+          }
+        });
+
+        currentMesh = new THREE.Group();
+        currentMesh.add(root);
+        scene.add(currentMesh);
+
+        // Reset physics
+        physics.x = 0;
+        physics.y = 0;
+        physics.z = 0;
+        physics.vx = 0;
+        physics.vy = 0;
+        physics.isGrounded = true;
+        physics.applyTransformToMesh(currentMesh);
+      });
+    }
+
+    // Live update from sidecar tree
+    sidecarTree.addEventListener('change', (e) => {
+      const { path, value, fullData } = e.detail;
+      currentSidecar = fullData;
+
+      // Realtime material adjustments
+      if (path.startsWith('material.') && currentMesh) {
+        currentMesh.traverse((child) => {
+          if (child.isMesh && child.material) {
+            if (path === 'material.roughness') child.material.roughness = value;
+            if (path === 'material.metalness') child.material.metalness = value;
+            if (path === 'material.clearcoat') child.material.clearcoat = value;
+            if (path === 'material.clearcoatRoughness') child.material.clearcoatRoughness = value;
+          }
+        });
+      }
+
+      // Realtime physics adjustments
+      if (path.startsWith('physics.') || path === 'naturalFacing' || path === 'locomotion') {
+        physics.applySidecarConfig(currentSidecar);
+      }
+    });
+
+    // Save Sidecar
+    btnSaveSidecar.addEventListener('click', async () => {
+      if (!currentModelId || !currentSidecar) return;
+      try {
+        const res = await fetch('/api/sidecar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: currentModelId, data: currentSidecar })
+        });
+        if (res.ok) {
+          showToast(`💾 Saved ${currentModelId}.sidecar.json!`);
+        } else {
+          showToast('Failed to save sidecar');
+        }
+      } catch (err) {
+        showToast(`Save error: ${err.message}`);
+      }
+    });
+
+    // Forge button
+    btnForge.addEventListener('click', async () => {
+      const emojiInput = forgeEmoji.value.trim();
+      const nameInput = forgeName.value.trim() || 'Custom';
+      if (!emojiInput) return;
+
+      btnForge.textContent = '⏳ Forging 3D Toy...';
+      btnForge.disabled = true;
+
+      try {
+        const res = await fetch('/api/convert', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            input: emojiInput,
+            name: nameInput
+          })
+        });
+
+        const data = await res.json();
+        if (data.success) {
+          showToast(`🎉 Forged ${data.filename}!`);
+          await loadModelsList();
+          selectModel({
+            id: data.id,
+            filename: data.filename,
+            displayName: nameInput,
+            sizeFormatted: '500 KB',
+            url: data.glbUrl,
+            icon: emojiInput
+          });
+        } else {
+          showToast(`Forge failed: ${data.error || 'Server error'}`);
+        }
+      } catch (err) {
+        showToast(`Forge error: ${err.message}`);
+      } finally {
+        btnForge.textContent = '🔨 Forge 3D Model';
+        btnForge.disabled = false;
+      }
+    });
+
+    // Drag and drop ingest
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('dragover');
+    });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      const files = e.dataTransfer?.files;
+      if (files && files.length > 0) {
+        handleUploadFile(files[0]);
+      }
+    });
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files.length > 0) {
+        handleUploadFile(e.target.files[0]);
+      }
+    });
+
+    async function handleUploadFile(file) {
+      showToast(`Uploading ${file.name}...`);
+      const form = new FormData();
+      form.append('file', file);
+
+      try {
+        const res = await fetch('/api/upload', { method: 'POST', body: form });
+        const data = await res.json();
+        if (data.success) {
+          showToast(`Imported ${data.filename}!`);
+          await loadModelsList();
+          selectModel({
+            id: data.id || file.name.replace(/\.[^/.]+$/, ''),
+            filename: data.filename,
+            displayName: file.name.replace(/\.[^/.]+$/, ''),
+            sizeFormatted: 'Uploaded',
+            url: data.url,
+            icon: file.name.endsWith('.svg') ? '🎨' : '📦'
+          });
+        }
+      } catch (err) {
+        showToast(`Upload error: ${err.message}`);
+      }
+    }
+
+    // Move Repertoire Keyed Commands & Buttons
+    mvBounce.addEventListener('click', () => physics.triggerBounce());
+    mvWaddle.addEventListener('click', () => {
+      const mode = physics.toggleLocomotion();
+      mvWaddle.classList.toggle('active', mode === 'waddle');
+      showToast(`Locomotion: ${mode}`);
+    });
+    mvSpin.addEventListener('click', () => physics.triggerSpin());
+    mvFlip.addEventListener('click', () => physics.triggerFlip());
+    mvSlam.addEventListener('click', () => physics.triggerSlam());
+    mvTurntable.addEventListener('click', () => {
+      isTurntable = physics.toggleAutoRotate();
+      mvTurntable.classList.toggle('active', isTurntable);
+    });
+    mvWireframe.addEventListener('click', () => {
+      isWireframe = !isWireframe;
+      mvWireframe.classList.toggle('active', isWireframe);
+      if (currentMesh) {
+        currentMesh.traverse((child) => {
+          if (child.isMesh && child.material) child.material.wireframe = isWireframe;
+        });
+      }
+    });
+
+    // Keyboard Shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+
+      if (e.code === 'Digit1') {
+        drawerLeft.classList.toggle('open');
+        btnToggleLeft.classList.toggle('active', drawerLeft.classList.contains('open'));
+      } else if (e.code === 'Digit2') {
+        drawerRight.classList.toggle('open');
+        btnToggleRight.classList.toggle('active', drawerRight.classList.contains('open'));
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        physics.triggerBounce();
+      } else if (e.code === 'KeyE') {
+        physics.triggerSpin();
+      } else if (e.code === 'KeyF') {
+        physics.triggerFlip();
+      } else if (e.code === 'KeyS') {
+        physics.triggerSlam();
+      } else if (e.code === 'KeyM') {
+        const mode = physics.toggleLocomotion();
+        mvWaddle.classList.toggle('active', mode === 'waddle');
+      } else if (e.code === 'KeyT') {
+        isTurntable = physics.toggleAutoRotate();
+        mvTurntable.classList.toggle('active', isTurntable);
+      } else if (e.code === 'KeyW') {
+        isWireframe = !isWireframe;
+        mvWireframe.classList.toggle('active', isWireframe);
+        if (currentMesh) {
+          currentMesh.traverse((child) => {
+            if (child.isMesh && child.material) child.material.wireframe = isWireframe;
+          });
+        }
+      }
+    });
+
+    // Animation Render Loop
+    const clock = new THREE.Clock();
+    const groundPlatform = [{ x: 0, y: 0, width: 20, height: 0.1 }];
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      if (currentMesh) {
+        // Ground physics update
+        physics.update(dt, { left: false, right: false }, groundPlatform);
+        physics.applyTransformToMesh(currentMesh);
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    // Startup
+    async function init() {
+      await loadModelsList();
+      const savedHero = localStorage.getItem('mojinator_active_hero') || 'inky';
+      const defaultModel = {
+        id: savedHero,
+        filename: `${savedHero}_min.glb`,
+        displayName: savedHero === 'inky' ? 'Inky the Octopus' : savedHero,
+        sizeFormatted: '520 KB',
+        url: `/glb/${savedHero}_min.glb`,
+        icon: '🐙'
+      };
+      selectModel(defaultModel);
+      animate();
+    }
+
+    init();
+  </script>
+</body>
+</html>

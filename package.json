@@ -1,0 +1,16 @@
+{
+  "name": "mojinator",
+  "version": "1.0.0",
+  "description": "3D Designer Toy Mojinator & GLB Viewer",
+  "scripts": {
+    "start": "bun run server.ts",
+    "dev": "bun --watch server.ts",
+    "svg2glb": "bun run svg2glb.js"
+  },
+  "devDependencies": {
+    "three": "^0.187.0"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1"
+  }
+}

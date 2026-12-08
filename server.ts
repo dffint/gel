@@ -1,0 +1,391 @@
+import { readdir, stat, readFile, writeFile } from "node:fs/promises";
+import { join, basename } from "node:path";
+import { generateToyGLB } from "./js/toy-builder.js";
+
+const PORT = Number(process.env.PORT) || 3001;
+const GLB_DIR = join(import.meta.dir, "glb");
+const SIDECAR_DIR = join(import.meta.dir, "sidecar");
+const PUBLIC_DIR = import.meta.dir;
+
+interface ModelItem {
+  id: string;
+  filename: string;
+  displayName: string;
+  sizeBytes: number;
+  sizeFormatted: string;
+  modified: string;
+  url: string;
+  icon: string;
+  sidecarUrl?: string;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function getEmojiIcon(filename: string): string {
+  const lower = filename.toLowerCase();
+  if (lower.includes("inky") || lower.includes("octopus")) return "🐙";
+  if (lower.includes("bunny") || lower.includes("rabbit")) return "🐰";
+  if (lower.includes("eagle") || lower.includes("bird")) return "🦅";
+  if (lower.includes("mrsmeow")) return "🐈‍⬛";
+  if (lower.includes("mrmeow") || lower.includes("cat")) return "🐈️";
+  if (lower.includes("alien")) return "👾";
+  if (lower.includes("bandit") || lower.includes("raccoon")) return "🦝";
+  if (lower.includes("ellie") || lower.includes("elephant")) return "🐘";
+  if (lower.includes("waddles") || lower.includes("penguin")) return "🐧";
+  if (lower.includes("poodles") || lower.includes("dog")) return "🐩";
+  if (lower.includes("milo") || lower.includes("monkey")) return "🐒";
+  if (lower.includes("heart")) return "💕";
+  if (lower.includes("sparkle")) return "✨";
+  return "🧸";
+}
+
+function formatDisplayName(filename: string): string {
+  return filename
+    .replace(/\.glb$/i, "")
+    .replace(/_min$/i, "")
+    .replace(/[_-]/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+async function getGlbModels(): Promise<ModelItem[]> {
+  try {
+    const files = await readdir(GLB_DIR);
+    const glbFiles = files.filter((f) => f.toLowerCase().endsWith(".glb"));
+
+    const sidecarFiles = await readdir(SIDECAR_DIR).catch(() => [] as string[]);
+    const sidecarSet = new Set(sidecarFiles.map((s) => s.toLowerCase()));
+
+    const models: ModelItem[] = [];
+    for (const f of glbFiles) {
+      const fileStat = await stat(join(GLB_DIR, f));
+      const base = f.replace(/\.glb$/i, "").replace(/_min$/i, "");
+      const matchedSidecar = `${base}.sidecar.json`;
+      const hasSidecar = sidecarSet.has(matchedSidecar.toLowerCase());
+
+      models.push({
+        id: base,
+        filename: f,
+        displayName: formatDisplayName(f),
+        sizeBytes: fileStat.size,
+        sizeFormatted: formatBytes(fileStat.size),
+        modified: fileStat.mtime.toISOString(),
+        url: `/glb/${encodeURIComponent(f)}`,
+        icon: getEmojiIcon(f),
+        sidecarUrl: hasSidecar ? `/sidecar/${matchedSidecar}` : undefined
+      });
+    }
+
+    return models.sort((a, b) => a.displayName.localeCompare(b.displayName));
+  } catch (err) {
+    console.error("Error reading glb dir:", err);
+    return [];
+  }
+}
+
+async function getSidecarsList() {
+  try {
+    const files = await readdir(SIDECAR_DIR);
+    return files.filter(f => f.endsWith('.sidecar.json') || f.endsWith('.json'));
+  } catch {
+    return [];
+  }
+}
+
+const server = Bun.serve({
+  port: PORT,
+  async fetch(req) {
+    const url = new URL(req.url);
+
+    // CORS preflight
+    if (req.method === "OPTIONS") {
+      return new Response(null, {
+        headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+          "Access-Control-Allow-Headers": "Content-Type",
+        },
+      });
+    }
+
+    // API: List models
+    if (url.pathname === "/api/models") {
+      const models = await getGlbModels();
+      return Response.json(models, {
+        headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Cache-Control": "no-cache",
+        },
+      });
+    }
+
+    // API: List sidecars
+    if (url.pathname === "/api/sidecars") {
+      const list = await getSidecarsList();
+      return Response.json(list, {
+        headers: { "Access-Control-Allow-Origin": "*" }
+      });
+    }
+
+    // API: Read/write single sidecar
+    if (url.pathname === "/api/sidecar") {
+      const id = url.searchParams.get("id");
+      if (req.method === "GET") {
+        if (!id) return new Response("Missing id param", { status: 400 });
+        const cleanId = basename(id).replace(/\.sidecar\.json$/, "").replace(/\.json$/, "");
+        const filePath = join(SIDECAR_DIR, `${cleanId}.sidecar.json`);
+        const file = Bun.file(filePath);
+        if (await file.exists()) {
+          return new Response(file, {
+            headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }
+          });
+        }
+        return new Response("Sidecar not found", { status: 404 });
+      }
+
+      if (req.method === "POST") {
+        try {
+          const body = await req.json();
+          const targetId = body.id || id;
+          if (!targetId) return new Response("Missing id", { status: 400 });
+          const cleanId = basename(targetId).replace(/\.sidecar\.json$/, "").replace(/\.json$/, "");
+          const filePath = join(SIDECAR_DIR, `${cleanId}.sidecar.json`);
+          await writeFile(filePath, JSON.stringify(body.data || body, null, 2), "utf-8");
+          return Response.json({ success: true, id: cleanId }, {
+            headers: { "Access-Control-Allow-Origin": "*" }
+          });
+        } catch (err: any) {
+          return new Response(`Failed to save sidecar: ${err.message}`, { status: 500 });
+        }
+      }
+    }
+
+    // API: Read/write level.json
+    if (url.pathname === "/api/level") {
+      const levelPath = join(PUBLIC_DIR, "level.json");
+      if (req.method === "GET") {
+        const file = Bun.file(levelPath);
+        return new Response(file, {
+          headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }
+        });
+      }
+      if (req.method === "POST") {
+        try {
+          const body = await req.json();
+          await writeFile(levelPath, JSON.stringify(body.data || body, null, 2), "utf-8");
+          return Response.json({ success: true }, {
+            headers: { "Access-Control-Allow-Origin": "*" }
+          });
+        } catch (err: any) {
+          return new Response(`Failed to save level: ${err.message}`, { status: 500 });
+        }
+      }
+    }
+
+    // API: Convert Emoji or SVG into 3D GLB + Sidecar (svg2glb UI interface)
+    if (url.pathname === "/api/convert" && req.method === "POST") {
+      try {
+        const payload = await req.json();
+        const input = payload.input || payload.emoji || payload.svg;
+        if (!input) {
+          return new Response("Missing input (emoji or svg)", { status: 400 });
+        }
+
+        const options = payload.options || {};
+        const safeName = (payload.name || "custom_toy")
+          .toLowerCase()
+          .replace(/[^a-z0-9_-]/g, "_")
+          .replace(/_+/g, "_");
+
+        const glbFilename = `${safeName}_min.glb`;
+        const glbFilePath = join(GLB_DIR, glbFilename);
+
+        console.log(`[API /convert] Generating 3D Toy for "${input}" -> ${glbFilename}`);
+        const result = await generateToyGLB(input, {
+          ...options,
+          name: payload.name || options.name
+        });
+
+        // Write GLB
+        await writeFile(glbFilePath, result.buffer);
+
+        // Save sidecar if provided or generated
+        const sidecarData = payload.sidecar || {
+          name: payload.name || "Custom Toy",
+          emoji: typeof input === 'string' && input.length < 10 ? input : undefined,
+          glb: `glb/${glbFilename}`,
+          naturalFacing: options.naturalFacing || "right",
+          locomotion: options.locomotion || "slide",
+          extrusion: {
+            technique: options.technique || "smooth-vinyl",
+            depthScale: options.depthScale || 0.28,
+            resolution: options.resolution || 120,
+            dilate: options.dilate ?? true
+          },
+          material: {
+            style: options.style || "classic",
+            roughness: options.roughness || 0.16,
+            metalness: options.metalness || 0.05,
+            clearcoat: options.clearcoat || 0.35,
+            clearcoatRoughness: options.clearcoatRoughness || 0.1
+          },
+          physics: {
+            jumpVelocity: 7.0,
+            runJumpBoost: 0.22,
+            gravity: 18.0,
+            moveSpeed: 4.8,
+            bounceStiffness: 150,
+            bounceDamping: 11,
+            landingSquash: -0.38,
+            landingSquashVel: 4.2
+          },
+          collider: {
+            type: "box",
+            size: [0.85, 1.05, 0.6],
+            offset: [0, 0.52, 0]
+          }
+        };
+
+        const sidecarFilename = `${safeName}.sidecar.json`;
+        const sidecarFilePath = join(SIDECAR_DIR, sidecarFilename);
+        await writeFile(sidecarFilePath, JSON.stringify(sidecarData, null, 2), "utf-8");
+
+        return Response.json({
+          success: true,
+          id: safeName,
+          filename: glbFilename,
+          glbUrl: `/glb/${glbFilename}`,
+          sidecarUrl: `/sidecar/${sidecarFilename}`,
+          sidecar: sidecarData
+        }, {
+          headers: { "Access-Control-Allow-Origin": "*" }
+        });
+      } catch (err: any) {
+        console.error("API /convert error:", err);
+        return new Response(`Conversion failed: ${err.message}`, { status: 500 });
+      }
+    }
+
+    // API: Drag-and-drop upload (.glb or .svg)
+    if (url.pathname === "/api/upload" && req.method === "POST") {
+      try {
+        const formData = await req.formData();
+        const file = formData.get("file") as File;
+        if (!file) {
+          return new Response("No file provided", { status: 400 });
+        }
+
+        const name = file.name.toLowerCase();
+        if (name.endsWith(".glb")) {
+          const filePath = join(GLB_DIR, file.name);
+          await Bun.write(filePath, await file.arrayBuffer());
+          return Response.json({ success: true, type: "glb", filename: file.name, url: `/glb/${file.name}` });
+        } else if (name.endsWith(".svg")) {
+          const svgText = await file.text();
+          // Convert SVG to GLB
+          const baseName = file.name.replace(/\.svg$/i, "").toLowerCase().replace(/[^a-z0-9_-]/g, "_");
+          const glbFilename = `${baseName}_min.glb`;
+          const glbFilePath = join(GLB_DIR, glbFilename);
+
+          const result = await generateToyGLB(svgText, { name: baseName });
+          await writeFile(glbFilePath, result.buffer);
+
+          return Response.json({
+            success: true,
+            type: "svg-converted",
+            filename: glbFilename,
+            url: `/glb/${glbFilename}`,
+            id: baseName
+          });
+        }
+
+        return new Response("Invalid file: must be .glb or .svg", { status: 400 });
+      } catch (err) {
+        return new Response(`Upload failed: ${String(err)}`, { status: 500 });
+      }
+    }
+
+    // Serve GLB models with streaming & proper MIME type
+    if (url.pathname.startsWith("/glb/")) {
+      const filename = decodeURIComponent(url.pathname.replace(/^\/glb\//, ""));
+      if (filename.includes("..") || filename.includes("/")) {
+        return new Response("Forbidden", { status: 403 });
+      }
+      const file = Bun.file(join(GLB_DIR, filename));
+      if (await file.exists()) {
+        return new Response(file, {
+          headers: {
+            "Content-Type": "model/gltf-binary",
+            "Access-Control-Allow-Origin": "*",
+            "Cache-Control": "public, max-age=3600",
+          },
+        });
+      }
+      return new Response("Model not found", { status: 404 });
+    }
+
+    // Serve Sidecar files
+    if (url.pathname.startsWith("/sidecar/")) {
+      const filename = decodeURIComponent(url.pathname.replace(/^\/sidecar\//, ""));
+      if (filename.includes("..") || filename.includes("/")) {
+        return new Response("Forbidden", { status: 403 });
+      }
+      const file = Bun.file(join(SIDECAR_DIR, filename));
+      if (await file.exists()) {
+        return new Response(file, {
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Access-Control-Allow-Origin": "*",
+            "Cache-Control": "no-cache",
+          },
+        });
+      }
+      return new Response("Sidecar not found", { status: 404 });
+    }
+
+    // Serve Stripped-Down 2.5D Stage & Scene Viewer
+    if (url.pathname === "/stage" || url.pathname === "/stage.html") {
+      const stageFile = Bun.file(join(PUBLIC_DIR, "stage.html"));
+      if (await stageFile.exists()) {
+        return new Response(stageFile, {
+          headers: { "Content-Type": "text/html; charset=utf-8" },
+        });
+      }
+    }
+
+    // Serve Consolidated Studio Lab (index.html is default view)
+    if (url.pathname === "/" || url.pathname === "/index.html") {
+      const studioFile = Bun.file(join(PUBLIC_DIR, "index.html"));
+      if (await studioFile.exists()) {
+        return new Response(studioFile, {
+          headers: { "Content-Type": "text/html; charset=utf-8" },
+        });
+      }
+    }
+
+    // Backward-compatibility redirect for /viewer or /viewer.html -> /
+    if (url.pathname === "/viewer" || url.pathname === "/viewer.html") {
+      return Response.redirect("/", 302);
+    }
+
+    // Fallback: static files
+    const staticPath = join(PUBLIC_DIR, url.pathname.slice(1));
+    const staticFile = Bun.file(staticPath);
+    if (await staticFile.exists()) {
+      return new Response(staticFile);
+    }
+
+    return new Response("Not Found", { status: 404 });
+  },
+});
+
+console.log(`\n======================================================`);
+console.log(`🧸 Mojinator Studio & 2.5D Stage Server running with Bun!`);
+console.log(`✨ Studio Lab:   http://localhost:${server.port}/`);
+console.log(`🎮 2.5D Stage:   http://localhost:${server.port}/stage.html`);
+console.log(`📁 Serving .glb from:     ${GLB_DIR}`);
+console.log(`🗂️ Serving sidecars from: ${SIDECAR_DIR}`);
+console.log(`======================================================\n`);
