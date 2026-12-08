@@ -557,24 +557,31 @@ export class StageHudComponent extends HTMLElement {
         :host {
           display: block;
           position: fixed;
-          bottom: 20px;
-          left: 50%;
-          transform: translateX(-50%);
+          inset: 0;
+          pointer-events: none;
           z-index: 1000;
           font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
           user-select: none;
           -webkit-user-select: none;
-          transition: opacity 0.25s ease, transform 0.25s ease;
         }
 
-        :host(.hidden) {
+        :host(.hidden) .morph-capsule {
           opacity: 0;
           pointer-events: none;
-          transform: translateX(-50%) translateY(20px);
+          transform: translateX(-50%) translateY(24px);
+        }
+
+        :host(.hidden) .matrix-overlay {
+          display: none !important;
         }
 
         /* Glassmorphism Capsule Dock */
         .morph-capsule {
+          position: absolute;
+          bottom: 20px;
+          left: 50%;
+          transform: translateX(-50%);
+          pointer-events: auto;
           background: rgba(15, 17, 26, 0.94);
           backdrop-filter: blur(20px);
           -webkit-backdrop-filter: blur(20px);
@@ -585,7 +592,7 @@ export class StageHudComponent extends HTMLElement {
           align-items: center;
           gap: 6px;
           box-shadow: 0 12px 35px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-          transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+          transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), background 0.25s ease;
           min-height: 44px;
           box-sizing: border-box;
         }
@@ -700,7 +707,9 @@ export class StageHudComponent extends HTMLElement {
           display: none;
           justify-content: center;
           align-items: center;
-          padding: 16px;
+          padding: 24px;
+          pointer-events: auto;
+          box-sizing: border-box;
         }
 
         .matrix-overlay.open {
@@ -709,18 +718,19 @@ export class StageHudComponent extends HTMLElement {
         }
 
         .matrix-sheet {
-          width: 580px;
+          width: 600px;
           max-width: 95%;
-          max-height: 72vh;
+          max-height: 78vh;
           background: rgba(18, 20, 32, 0.98);
           border: 1px solid rgba(255, 255, 255, 0.18);
           border-radius: 24px;
-          padding: 20px;
+          padding: 22px;
           box-shadow: 0 25px 60px rgba(0, 0, 0, 0.85);
           color: #e2e8f0;
           display: flex;
           flex-direction: column;
           box-sizing: border-box;
+          animation: modalPop 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
 
         .sheet-header {
@@ -728,6 +738,7 @@ export class StageHudComponent extends HTMLElement {
           justify-content: space-between;
           align-items: center;
           margin-bottom: 14px;
+          flex-shrink: 0;
         }
         .sheet-header h3 {
           margin: 0;
@@ -747,6 +758,7 @@ export class StageHudComponent extends HTMLElement {
           justify-content: center;
           color: #cbd5e1;
           cursor: pointer;
+          transition: all 0.15s ease;
         }
         .close-modal-btn:hover {
           background: rgba(255, 255, 255, 0.2);
@@ -764,28 +776,34 @@ export class StageHudComponent extends HTMLElement {
         }
 
         /* Glass Scrollbars */
-        .hero-matrix-grid, .level-matrix-container {
+        .hero-matrix-grid, .level-matrix-container, .help-grid {
+          flex: 1 1 auto;
+          min-height: 0;
           overflow-y: auto;
           padding-right: 6px;
           scroll-behavior: smooth;
           -webkit-overflow-scrolling: touch;
         }
         .hero-matrix-grid::-webkit-scrollbar,
-        .level-matrix-container::-webkit-scrollbar {
+        .level-matrix-container::-webkit-scrollbar,
+        .help-grid::-webkit-scrollbar {
           width: 6px;
         }
         .hero-matrix-grid::-webkit-scrollbar-track,
-        .level-matrix-container::-webkit-scrollbar-track {
+        .level-matrix-container::-webkit-scrollbar-track,
+        .help-grid::-webkit-scrollbar-track {
           background: rgba(255, 255, 255, 0.03);
           border-radius: 4px;
         }
         .hero-matrix-grid::-webkit-scrollbar-thumb,
-        .level-matrix-container::-webkit-scrollbar-thumb {
+        .level-matrix-container::-webkit-scrollbar-thumb,
+        .help-grid::-webkit-scrollbar-thumb {
           background: rgba(255, 255, 255, 0.2);
           border-radius: 4px;
         }
         .hero-matrix-grid::-webkit-scrollbar-thumb:hover,
-        .level-matrix-container::-webkit-scrollbar-thumb:hover {
+        .level-matrix-container::-webkit-scrollbar-thumb:hover,
+        .help-grid::-webkit-scrollbar-thumb:hover {
           background: rgba(59, 130, 246, 0.6);
         }
 
@@ -867,14 +885,19 @@ export class StageHudComponent extends HTMLElement {
 
         /* Help Sheet */
         .help-modal {
-          width: 520px;
+          width: 540px;
           max-width: 95%;
+          max-height: 80vh;
           background: rgba(18, 20, 32, 0.98);
           border: 1px solid rgba(255, 255, 255, 0.18);
           border-radius: 24px;
           padding: 22px;
           color: #e2e8f0;
           box-shadow: 0 25px 60px rgba(0, 0, 0, 0.85);
+          display: flex;
+          flex-direction: column;
+          box-sizing: border-box;
+          animation: modalPop 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
         .help-grid {
           display: grid;
@@ -906,15 +929,20 @@ export class StageHudComponent extends HTMLElement {
           from { opacity: 0; }
           to { opacity: 1; }
         }
+        @keyframes modalPop {
+          from { opacity: 0; transform: scale(0.95) translateY(12px); }
+          to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        @keyframes sheetSlideUp {
+          from { opacity: 0; transform: translateY(100%); }
+          to { opacity: 1; transform: translateY(0); }
+        }
 
         /* Responsive Mobile Bottom Sheet */
-        @media (max-width: 500px) {
-          :host {
+        @media (max-width: 600px) {
+          .morph-capsule {
             bottom: 12px;
             width: 96%;
-          }
-          .morph-capsule {
-            width: 100%;
             justify-content: center;
             padding: 4px 6px;
           }
@@ -922,13 +950,16 @@ export class StageHudComponent extends HTMLElement {
             align-items: flex-end;
             padding: 0;
           }
-          .matrix-sheet {
+          .matrix-sheet, .help-modal {
             width: 100%;
             max-width: 100%;
-            max-height: 78vh;
+            max-height: 82vh;
             border-bottom-left-radius: 0;
             border-bottom-right-radius: 0;
-            padding: 16px;
+            border-top-left-radius: 24px;
+            border-top-right-radius: 24px;
+            padding: 16px 16px 24px 16px;
+            animation: sheetSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
           }
           .sheet-drag-handle { display: block; }
           .help-grid { grid-template-columns: 1fr; }
@@ -1105,7 +1136,7 @@ export class StageHudComponent extends HTMLElement {
               </div>
             `).join('')}
           </div>
-          <div style="margin-top: 12px; font-size: 11px; color: #64748b; text-align: center;">
+          <div style="margin-top: 12px; font-size: 11px; color: #64748b; text-align: center; flex-shrink: 0;">
             Tap any hero to spawn instantly. Scroll smoothly or press <span class="key-cap">Esc</span> to dismiss.
           </div>
         </div>
@@ -1137,8 +1168,8 @@ export class StageHudComponent extends HTMLElement {
               </div>
             `).join('')}
           </div>
-          <div style="margin-top: 12px; font-size: 11px; color: #64748b; text-align: center;">
-            Click any level to load into the 3D stage.
+          <div style="margin-top: 12px; font-size: 11px; color: #64748b; text-align: center; flex-shrink: 0;">
+            Click any level to load into the 3D stage. Scroll smoothly or press <span class="key-cap">Esc</span> to dismiss.
           </div>
         </div>
       </div>
@@ -1146,6 +1177,7 @@ export class StageHudComponent extends HTMLElement {
       <!-- Active Help Overlay Sheet -->
       <div class="matrix-overlay" id="help-overlay">
         <div class="help-modal">
+          <div class="sheet-drag-handle"></div>
           <div class="sheet-header">
             <h3>🎮 Stage Controls & Acrobatic Guide</h3>
             <button class="close-modal-btn">✕</button>
@@ -1178,7 +1210,7 @@ export class StageHudComponent extends HTMLElement {
               <div class="help-row"><span>Reset Position</span> <span class="key-cap">R</span></div>
             </div>
           </div>
-          <div style="margin-top: 14px; text-align: center; font-size: 11px; color: #64748b;">
+          <div style="margin-top: 14px; text-align: center; font-size: 11px; color: #64748b; flex-shrink: 0;">
             Press <span class="key-cap">?</span> or <span class="key-cap">Esc</span> anywhere to dismiss this sheet.
           </div>
         </div>
