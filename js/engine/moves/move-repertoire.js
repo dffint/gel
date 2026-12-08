@@ -4,6 +4,7 @@ import { JumpMove } from './jump-move.js';
 import { SpinMove } from './spin-move.js';
 import { FlipMove } from './flip-move.js';
 import { SlamMove } from './slam-move.js';
+import { StandMove } from './stand-move.js';
 import { AutoRotateMove } from './auto-rotate-move.js';
 
 /**
@@ -20,6 +21,7 @@ export class MoveRepertoire {
     this.spin = new SpinMove(options);
     this.flip = new FlipMove(options);
     this.slam = new SlamMove(options);
+    this.stand = new StandMove(options);
     this.autoRotate = new AutoRotateMove(options);
 
     this.moves = {
@@ -29,6 +31,8 @@ export class MoveRepertoire {
       spin: this.spin,
       flip: this.flip,
       slam: this.slam,
+      stand: this.stand,
+      hindLegs: this.stand,
       autoRotate: this.autoRotate
     };
   }
@@ -59,7 +63,9 @@ export class MoveRepertoire {
       rotX: 0,
       rotYOffset: 0,
       rotZ: 0,
-      tiltZ: 0
+      tiltZ: 0,
+      scaleYMultiplier: 1.0,
+      scaleXZMultiplier: 1.0
     };
 
     // 1. Locomotion pass
@@ -93,6 +99,16 @@ export class MoveRepertoire {
     }
 
     this.slam.update(dt, physics, input, context);
+
+    const standOffsets = this.stand.update(dt, physics, input, context);
+    if (standOffsets) {
+      if (standOffsets.scaleYMultiplier) combined.scaleYMultiplier *= standOffsets.scaleYMultiplier;
+      if (standOffsets.scaleXZMultiplier) combined.scaleXZMultiplier *= standOffsets.scaleXZMultiplier;
+      if (standOffsets.rotX) combined.rotX += standOffsets.rotX;
+      if (standOffsets.rotYOffset) combined.rotYOffset += standOffsets.rotYOffset;
+      if (standOffsets.tiltZ) combined.tiltZ += standOffsets.tiltZ;
+      if (standOffsets.offsetY) combined.offsetY += standOffsets.offsetY;
+    }
 
     const rotateOffsets = this.autoRotate.update(dt, physics, input, context);
     if (rotateOffsets?.rotYOffset) {

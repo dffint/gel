@@ -67,9 +67,26 @@ export class DynamicEntity {
     this.idlePhase = Math.random() * Math.PI * 2;
     this.behavior = config.behavior || 'idle_bob';
     this.facing = config.facing || 1;
+
+    // Base rotations
+    this.baseRotX = (mesh && mesh.rotation) ? mesh.rotation.x : 0;
+    this.baseRotY = (mesh && mesh.rotation) ? mesh.rotation.y : 0;
+
+    // Curious Stand on Hind Legs behavior state
+    this.standProgress = 0; // 0 = normal 4-legs, 1 = upright hind legs
+    this.targetStandProgress = 0;
+    this.standTimer = 2.5 + Math.random() * 3.5;
+    this.standDuration = 0;
+    this.standGazePhase = Math.random() * Math.PI * 2;
+    this.rotYOffset = 0;
+    this.rotXOffset = 0;
   }
 
   onLandedOn(playerPhysics) {
+    // Drop down immediately if standing on hind legs
+    this.targetStandProgress = 0;
+    this.standTimer = 3.5 + Math.random() * 2.0;
+
     // Heavy squish when a character lands on top
     const impactFactor = playerPhysics.acrobaticMode === 'slam' ? 2.2 : 1.0;
     this.squash = -0.32 * impactFactor;
@@ -77,6 +94,10 @@ export class DynamicEntity {
   }
 
   onPushed(direction, pushSpeed) {
+    // Drop down to all fours immediately when shoved
+    this.targetStandProgress = 0;
+    this.standTimer = 4.0 + Math.random() * 3.0;
+
     // Impart push velocity
     this.vx = pushSpeed * direction;
     this.facing = direction;
@@ -269,9 +290,73 @@ export class DynamicEntity {
     this.squashVel += springForce * dt;
     this.squash += this.squashVel * dt;
 
+    // 6. Curious Stand Behavior (standing up on hind legs)
+    if (this.behavior === 'curious_stand') {
+      const isCalmAndGrounded = this.isGrounded && this.pushCooldown <= 0 && Math.abs(this.vx) < 0.2;
+
+      if (isCalmAndGrounded) {
+        if (this.targetStandProgress === 0) {
+          this.standTimer -= dt;
+          if (this.standTimer <= 0) {
+            // Check overhead ceiling clearance before standing tall
+            let headroomClear = true;
+            const targetHeadY = this.y + this.height * 1.34;
+            for (const plat of platforms) {
+              if (plat.isEntity || plat.entity === this) continue;
+              const pMinX = plat.x - plat.width * 0.5;
+              const pMaxX = plat.x + plat.width * 0.5;
+              const pMinY = plat.y - plat.height * 0.5;
+              if (this.x + this.halfW > pMinX && this.x - this.halfW < pMaxX) {
+                if (pMinY > this.y + this.height * 0.5 && pMinY < targetHeadY + 0.1) {
+                  headroomClear = false;
+                  break;
+                }
+              }
+            }
+
+            if (headroomClear) {
+              this.targetStandProgress = 1.0;
+              this.standDuration = 2.5 + Math.random() * 2.0;
+            } else {
+              this.standTimer = 2.0 + Math.random() * 2.0;
+            }
+          }
+        } else {
+          this.standDuration -= dt;
+          if (this.standDuration <= 0) {
+            this.targetStandProgress = 0.0;
+            this.standTimer = 5.0 + Math.random() * 6.0;
+          }
+        }
+      } else {
+        // Drop down if pushed or falling
+        this.targetStandProgress = 0.0;
+      }
+
+      // Smoothly transition stand progress
+      const standSpeed = this.targetStandProgress > this.standProgress ? 4.0 : 6.0;
+      this.standProgress += (this.targetStandProgress - this.standProgress) * Math.min(1.0, dt * standSpeed);
+
+      if (this.standProgress > 0.005) {
+        this.standGazePhase += dt * 2.5;
+        this.rotYOffset = Math.sin(this.standGazePhase) * 0.22 * this.standProgress;
+        this.rotXOffset = -0.06 * this.standProgress;
+      } else {
+        this.standProgress = 0;
+        this.rotYOffset = 0;
+        this.rotXOffset = 0;
+      }
+    } else {
+      this.standProgress = 0;
+      this.rotYOffset = 0;
+      this.rotXOffset = 0;
+    }
+
     // Clamp NPC scale tightly: allows compressive squash from landing/shove, prevents ballooning
-    this.scaleY = THREE.MathUtils.clamp(1 + this.squash, 0.65, 1.06);
-    this.scaleXZ = 1 / Math.sqrt(this.scaleY);
+    const baseScaleY = THREE.MathUtils.clamp(1 + this.squash, 0.65, 1.06);
+    const standScaleY = 1.0 + this.standProgress * 0.32;
+    this.scaleY = baseScaleY * standScaleY;
+    this.scaleXZ = (1 / Math.sqrt(baseScaleY)) * (1 / Math.sqrt(standScaleY));
 
     this.applyTransform();
   }
@@ -286,6 +371,12 @@ export class DynamicEntity {
     );
     if (this.tiltZ !== undefined) {
       this.mesh.rotation.z = this.tiltZ;
+    }
+    if (this.rotXOffset !== undefined) {
+      this.mesh.rotation.x = this.baseRotX + this.rotXOffset;
+    }
+    if (this.rotYOffset !== undefined) {
+      this.mesh.rotation.y = this.baseRotY + this.rotYOffset;
     }
   }
 }

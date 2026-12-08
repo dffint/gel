@@ -143,6 +143,14 @@ export class BouncePhysicsController {
     this.repertoire.trigger('slam', this, context);
   }
 
+  triggerStand(context = {}) {
+    this.repertoire.trigger('stand', this, context);
+  }
+
+  toggleStand(context = {}) {
+    this.repertoire.trigger('stand', this, context);
+  }
+
   toggleAutoRotate() {
     const active = this.repertoire.autoRotate.toggle();
     if (this.onAcrobaticAction) {
@@ -180,7 +188,8 @@ export class BouncePhysicsController {
     this.x += this.vx * dt;
 
     const halfW = opts.colliderWidth * 0.5;
-    const playerHeight = opts.colliderHeight;
+    const effectiveScaleY = Math.max(1.0, (this.scaleY || 1.0) * (this.moveOffsets?.scaleYMultiplier || 1.0));
+    const playerHeight = opts.colliderHeight * effectiveScaleY;
 
     // 2. Horizontal Wall Collisions against Static Platforms
     for (const plat of platforms) {
@@ -385,9 +394,12 @@ export class BouncePhysicsController {
     mesh.position.set(posX, posY, posZ);
     mesh.rotation.set(rotX, rotY, rotZ);
 
+    const scaleYMult = off.scaleYMultiplier || 1.0;
+    const scaleXZMult = off.scaleXZMultiplier || 1.0;
+
     const baseSx = this.baseScale ? this.baseScale[0] : (mesh.userData?.baseScale?.x || 1);
     const baseSy = this.baseScale ? this.baseScale[1] : (mesh.userData?.baseScale?.y || 1);
     const baseSz = this.baseScale ? this.baseScale[2] : (mesh.userData?.baseScale?.z || 1);
-    mesh.scale.set(baseSx * this.scaleXZ, baseSy * this.scaleY, baseSz * this.scaleXZ);
+    mesh.scale.set(baseSx * this.scaleXZ * scaleXZMult, baseSy * this.scaleY * scaleYMult, baseSz * this.scaleXZ * scaleXZMult);
   }
 }

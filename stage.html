@@ -337,6 +337,7 @@
       <button class="hud-btn" id="btn-flip" title="Front Flip / Somersault (F / Q)"><span class="key-cap">F</span> 🤸 Front</button>
       <button class="hud-btn" id="btn-backflip" title="High Backflip (B / Shift+F)"><span class="key-cap">B</span> ✨ Back</button>
       <button class="hud-btn" id="btn-slam" title="Ground Pound Slam (S / ↓ / X)"><span class="key-cap">S</span> 💥 Slam</button>
+      <button class="hud-btn" id="btn-stand" title="Stand on Hind Legs (Z / K)"><span class="key-cap">Z</span> 🐾 Stand</button>
       <button class="hud-btn" id="btn-waddle" title="Toggle Waddle / Slide Locomotion (M)"><span class="key-cap">M</span> 🚶 Waddle</button>
       <button class="hud-btn" id="btn-turntable" title="Turntable Auto-Rotate (T)"><span class="key-cap">T</span> 🔄 Turntable</button>
     </div>
@@ -376,6 +377,7 @@
     const btnFlip = document.getElementById('btn-flip');
     const btnBackflip = document.getElementById('btn-backflip');
     const btnSlam = document.getElementById('btn-slam');
+    const btnStand = document.getElementById('btn-stand');
     const btnWaddle = document.getElementById('btn-waddle');
     const btnTurntable = document.getElementById('btn-turntable');
 
@@ -428,9 +430,13 @@
       else if (label?.includes('Front') || label?.includes('Somersault')) trickColor = '#34d399';
       else if (type === 'spin') trickColor = '#38bdf8';
       else if (type === 'slam') trickColor = '#fb923c';
+      else if (type === 'stand') trickColor = '#a855f7';
 
-      if (type === 'spin' || type === 'flip' || type === 'slam') {
+      if (type === 'spin' || type === 'flip' || type === 'slam' || type === 'stand') {
         showTrick(label || '✨ Acrobatic!', trickColor);
+        if (type === 'stand') {
+          btnStand.classList.toggle('active', viewLoop.physics.repertoire.stand.targetProgress > 0.5);
+        }
       } else if (type === 'locomotion') {
         showToast(label);
         btnWaddle.classList.toggle('active', viewLoop.physics.repertoire.locomotionMode === 'waddle');
@@ -445,6 +451,7 @@
     btnFlip.addEventListener('click', () => viewLoop.physics.triggerFlip({ type: 'front', mesh: viewLoop.level?.player?.mesh }));
     btnBackflip.addEventListener('click', () => viewLoop.physics.triggerFlip({ type: 'back', mesh: viewLoop.level?.player?.mesh }));
     btnSlam.addEventListener('click', () => viewLoop.physics.triggerSlam({ mesh: viewLoop.level?.player?.mesh }));
+    btnStand.addEventListener('click', () => viewLoop.physics.triggerStand({ mesh: viewLoop.level?.player?.mesh }));
     btnWaddle.addEventListener('click', () => {
       const mode = viewLoop.physics.toggleLocomotion();
       btnWaddle.classList.toggle('active', mode === 'waddle');

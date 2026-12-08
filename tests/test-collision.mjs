@@ -136,9 +136,10 @@ function createMockMesh(width = 2.32, height = 2.37, depth = 0.6) {
     entityManager.resolvePlayerCollisions(playerPhysics, dt);
   }
 
-  console.log(`Player standing Y on Inky: ${playerPhysics.y.toFixed(4)} (Inky top: ${(inkyEnt.y + inkyEnt.height).toFixed(4)})`);
-  const diff = Math.abs(playerPhysics.y - (inkyEnt.y + inkyEnt.height));
-  assert(diff < 0.01, `Player must stand on top of Inky's crown (~${inkyEnt.y + inkyEnt.height}), not middle! Got ${playerPhysics.y}`);
+  const effectiveInkyH = inkyEnt.height * Math.max(1.0, inkyEnt.scaleY);
+  console.log(`Player standing Y on Inky: ${playerPhysics.y.toFixed(4)} (Inky top: ${(inkyEnt.y + effectiveInkyH).toFixed(4)})`);
+  const diff = Math.abs(playerPhysics.y - (inkyEnt.y + effectiveInkyH));
+  assert(diff < 0.01, `Player must stand on top of Inky's crown (~${inkyEnt.y + effectiveInkyH}), not middle! Got ${playerPhysics.y}`);
   console.log('✅ TEST 3 PASSED: Player stands on top of tall NPC without sinking inside!');
 }
 
@@ -722,4 +723,190 @@ function createMockMesh(width = 2.32, height = 2.37, depth = 0.6) {
   console.log('✅ TEST 10 PASSED: Pushed NPCs firmly respect all block faces (low, tall, elevated) with zero tunneling or clipping!');
 }
 
-console.log('\n🎉 ALL 10 COLLISION & HIT-TEST TESTS PASSED PERFECTLY!\n');
+// TEST 11: Stand On Hind Legs Stance & Ceiling Clearance Protection
+{
+  console.log('\n--- TEST 11: Stand On Hind Legs Stance & Ceiling Clearance Protection ---');
+  const dt = 0.016;
+
+  // Subtest 1: Player StandMove execution and volume conservation
+  {
+    const physics = new BouncePhysicsController();
+    const catMesh = createMockMesh(2.26, 2.48, 0.50);
+    physics.applySidecarConfig({ collider: { size: [1.60, 2.48, 0.50] } }, {}, catMesh);
+    const ground = [{ id: 'ground', x: 0, y: -0.5, width: 20, height: 1.0 }];
+    physics.x = 0;
+    physics.y = 0;
+    physics.isGrounded = true;
+    physics.currentPlatform = ground[0];
+
+    // Trigger stand move
+    physics.triggerStand();
+    assert.strictEqual(physics.repertoire.stand.isActive, true, 'StandMove should be active upon trigger');
+
+    // Step forward 40 frames (~0.6s) to allow full upright stance
+    for (let frame = 0; frame < 40; frame++) {
+      physics.update(dt, {}, ground, { mesh: catMesh });
+    }
+
+    const offsets = physics.moveOffsets;
+    console.log(`Stand scaleYMultiplier: ${offsets.scaleYMultiplier.toFixed(4)} (Expected ~1.36)`);
+    console.log(`Stand scaleXZMultiplier: ${offsets.scaleXZMultiplier.toFixed(4)} (Expected ~0.86)`);
+
+    assert(offsets.scaleYMultiplier >= 1.30, `StandMove should elongate vertically (got ${offsets.scaleYMultiplier})`);
+    assert(offsets.scaleXZMultiplier <= 0.88, `StandMove should slenderize horizontally to conserve volume (got ${offsets.scaleXZMultiplier})`);
+
+    // Verify 2-legged scamper waddle when walking while standing
+    physics.update(dt, { right: true }, ground, { mesh: catMesh });
+    assert(physics.moveOffsets.tiltZ !== 0 || physics.moveOffsets.offsetY !== 0, 'Should apply scamper tilt or hop when moving while standing');
+    console.log('✅ Subtest 1 Passed: Player StandMove rears up with volume conservation & scamper dynamics');
+  }
+
+  // Subtest 2: Standing player ceiling underside bonk & zero penetration
+  {
+    const physics = new BouncePhysicsController();
+    const catMesh = createMockMesh(2.26, 2.48, 0.50);
+    physics.applySidecarConfig({ collider: { size: [1.60, 2.48, 0.50] } }, {}, catMesh);
+    physics.x = 0;
+    physics.y = 0;
+    physics.isGrounded = true;
+
+    // Ceiling is at y = 3.0 (platMinY = 2.75). Normal cat height is 2.48m (clears with 0.27m room).
+    // Standing cat height is 2.48 * 1.36 = 3.37m, which collides with ceiling!
+    const platforms = [
+      { id: 'ground', x: 0, y: -0.5, width: 20, height: 1.0 },
+      { id: 'overhead_ceiling', x: 0, y: 3.25, width: 6.0, height: 1.0 } // platMinY = 2.75
+    ];
+
+    physics.triggerStand();
+
+    let maxHeadY = 0;
+    for (let frame = 0; frame < 60; frame++) {
+      physics.update(dt, {}, platforms, { mesh: catMesh });
+      const effH = physics.options.colliderHeight * Math.max(1.0, (physics.scaleY || 1.0) * (physics.moveOffsets?.scaleYMultiplier || 1.0));
+      const headY = physics.y + effH;
+      if (headY > maxHeadY) maxHeadY = headY;
+    }
+
+    const ceilingBottom = 2.75;
+    console.log(`Max head Y with ceiling: ${maxHeadY.toFixed(4)} (Ceiling bottom: ${ceilingBottom.toFixed(4)})`);
+    assert(maxHeadY <= ceilingBottom + 0.05, `Standing player must NOT penetrate overhead ceiling! (head: ${maxHeadY})`);
+    console.log('✅ Subtest 2 Passed: Standing player respects overhead ceiling without head clipping');
+  }
+
+  // Subtest 3: NPC autonomous curious_stand behavior
+  {
+    const entityManager = new EntityManager();
+    const platforms = [{ id: 'ground', x: 0, y: -0.6, width: 28, height: 1.2 }];
+
+    const catMesh = createMockMesh(2.26, 2.48, 0.50);
+    catMesh.scale.set(0.72, 0.72, 0.72);
+    const catNPC = entityManager.registerEntity({
+      id: 'buddy_meow',
+      position: [2.0, 0, 0],
+      scale: [0.72, 0.72, 0.72],
+      mass: 0.65,
+      solid: true,
+      pushable: true,
+      behavior: 'curious_stand'
+    }, catMesh);
+    catNPC.isGrounded = true;
+
+    // Force stand trigger by advancing standTimer
+    catNPC.standTimer = 0.01;
+
+    let maxNPCScaleY = 0;
+    for (let frame = 0; frame < 60; frame++) {
+      entityManager.update(dt, platforms);
+      if (catNPC.scaleY > maxNPCScaleY) maxNPCScaleY = catNPC.scaleY;
+    }
+
+    console.log(`Max NPC scaleY while standing on hind legs: ${maxNPCScaleY.toFixed(4)} (Expected ~1.32)`);
+    assert(maxNPCScaleY >= 1.25, `Kitten with curious_stand must rear up onto hind legs! (got ${maxNPCScaleY})`);
+    assert(catNPC.mesh.rotation.y !== catNPC.baseRotY, 'Kitten must swivel gaze curiously while standing');
+    console.log('✅ Subtest 3 Passed: NPC autonomously stands on hind legs and looks around curiously');
+  }
+
+  // Subtest 4: Pushing standing NPC immediately forces drop to all fours
+  {
+    const entityManager = new EntityManager();
+    const platforms = [{ id: 'ground', x: 0, y: -0.6, width: 28, height: 1.2 }];
+
+    const catMesh = createMockMesh(2.26, 2.48, 0.50);
+    catMesh.scale.set(0.72, 0.72, 0.72);
+    const catNPC = entityManager.registerEntity({
+      id: 'buddy_meow',
+      position: [2.0, 0, 0],
+      scale: [0.72, 0.72, 0.72],
+      mass: 0.65,
+      solid: true,
+      pushable: true,
+      behavior: 'curious_stand'
+    }, catMesh);
+    catNPC.isGrounded = true;
+    catNPC.standTimer = 0.01;
+
+    // Let it stand up fully first
+    for (let frame = 0; frame < 50; frame++) {
+      entityManager.update(dt, platforms);
+    }
+    assert(catNPC.scaleY >= 1.25, 'Kitten should be standing');
+
+    // Now player pushes it
+    const playerPhysics = new BouncePhysicsController();
+    const playerMesh = createMockMesh(2.32, 2.37, 0.6);
+    playerPhysics.applySidecarConfig({ collider: { size: [1.60, 2.32, 0.6] } }, {}, playerMesh);
+    playerPhysics.x = 0;
+    playerPhysics.y = 0;
+    playerPhysics.isGrounded = true;
+
+    for (let frame = 0; frame < 30; frame++) {
+      entityManager.update(dt, platforms);
+      playerPhysics.update(dt, { right: true }, platforms);
+      entityManager.resolvePlayerCollisions(playerPhysics, dt);
+    }
+
+    console.log(`Pushed Kitten scaleY after shove: ${catNPC.scaleY.toFixed(4)} (Must drop to <= 1.05)`);
+    assert(catNPC.scaleY <= 1.05, `Kitten must immediately drop down to all fours when pushed! (got ${catNPC.scaleY})`);
+    console.log('✅ Subtest 4 Passed: Shoving a standing NPC immediately returns it to stable 4-legged stance');
+  }
+
+  // Subtest 5: Low ceiling prevents NPC from standing up into block
+  {
+    const entityManager = new EntityManager();
+    // Low ceiling at y = 2.15, height 0.3 (bottom at 2.00).
+    // Normal kitten height is ~1.75m (fits under with 0.25m clearance).
+    // Standing height would be 1.75 * 1.32 = ~2.31m (head would penetrate).
+    const platforms = [
+      { id: 'ground', x: 0, y: -0.6, width: 28, height: 1.2 },
+      { id: 'low_shelf', x: 2.0, y: 2.15, width: 3.0, height: 0.3 } // bottom at 2.00
+    ];
+
+    const catMesh = createMockMesh(2.26, 2.48, 0.50);
+    catMesh.scale.set(0.72, 0.72, 0.72);
+    const catNPC = entityManager.registerEntity({
+      id: 'buddy_meow',
+      position: [2.0, 0, 0],
+      scale: [0.72, 0.72, 0.72],
+      mass: 0.65,
+      solid: true,
+      pushable: true,
+      behavior: 'curious_stand'
+    }, catMesh);
+    catNPC.isGrounded = true;
+    catNPC.standTimer = 0.01; // tries to stand
+
+    let maxScaleYUnderShelf = 0;
+    for (let frame = 0; frame < 60; frame++) {
+      entityManager.update(dt, platforms);
+      if (catNPC.scaleY > maxScaleYUnderShelf) maxScaleYUnderShelf = catNPC.scaleY;
+    }
+
+    console.log(`Max scaleY under low shelf: ${maxScaleYUnderShelf.toFixed(4)}`);
+    assert(maxScaleYUnderShelf <= 1.06, `NPC must NOT stand up into low ceiling! (scaleY: ${maxScaleYUnderShelf})`);
+    console.log('✅ Subtest 5 Passed: Low ceiling safely suppresses NPC standing to prevent clipping');
+  }
+
+  console.log('✅ TEST 11 PASSED: Stand maneuver and curious_stand behavior are verified and collision-safe!');
+}
+
+console.log('\n🎉 ALL 11 COLLISION, PHYSICS & BEHAVIOR TESTS PASSED PERFECTLY!\n');

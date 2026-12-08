@@ -140,6 +140,9 @@ export class ViewLoop {
       } else if (e.code === 'KeyS' || e.code === 'ArrowDown' || e.code === 'KeyX') {
         e.preventDefault();
         this.physics.triggerSlam({ input: this.input, mesh: this.level?.player?.mesh });
+      } else if (e.code === 'KeyZ' || e.code === 'KeyK') {
+        e.preventDefault();
+        this.physics.triggerStand({ input: this.input, mesh: this.level?.player?.mesh });
       }
 
       // Hero Switch via Number Keys (1, 2, 3, ...)
