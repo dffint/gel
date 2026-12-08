@@ -373,8 +373,46 @@ export class ViewLoop {
     }
   }
 
+  clearLevel() {
+    if (!this.level) return;
+    if (this.level.player?.mesh && this.level.player.mesh.parent === this.scene) {
+      this.scene.remove(this.level.player.mesh);
+    }
+    if (this.heroes) {
+      for (const h of this.heroes) {
+        if (h.mesh && h.mesh.parent === this.scene) {
+          this.scene.remove(h.mesh);
+        }
+      }
+    }
+    if (this.level.platformMeshes) {
+      for (const mesh of this.level.platformMeshes) {
+        if (mesh.parent === this.scene) this.scene.remove(mesh);
+      }
+    }
+    if (this.level.npcs) {
+      for (const npc of this.level.npcs) {
+        if (npc.parent === this.scene) this.scene.remove(npc);
+      }
+    }
+    if (this.level.scenery) {
+      for (const scen of this.level.scenery) {
+        if (scen.parent === this.scene) this.scene.remove(scen);
+      }
+    }
+    this.entityManager.clear();
+    this.physics.vx = 0;
+    this.physics.vy = 0;
+    this.physics.squash = 0;
+    this.physics.squashVel = 0;
+    this.physics.currentPlatform = null;
+    this.physics.isGrounded = false;
+  }
+
   async loadLevel(levelUrl = 'level.json') {
-    this.level = await this.loader.loadLevel(levelUrl);
+    const newLevel = await this.loader.loadLevel(levelUrl);
+    this.clearLevel();
+    this.level = newLevel;
 
     // Apply level camera & environment
     if (this.level.levelData.camera) {

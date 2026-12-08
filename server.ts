@@ -5,6 +5,7 @@ import { generateToyGLB } from "./js/toy-builder.js";
 const PORT = Number(process.env.PORT) || 3001;
 const GLB_DIR = join(import.meta.dir, "glb");
 const SIDECAR_DIR = join(import.meta.dir, "sidecar");
+const LEVELS_DIR = join(import.meta.dir, "levels");
 const PUBLIC_DIR = import.meta.dir;
 
 interface ModelItem {
@@ -95,6 +96,31 @@ async function getSidecarsList() {
   }
 }
 
+async function getLevelsManifest() {
+  try {
+    const manifestPath = join(LEVELS_DIR, "manifest.json");
+    const file = Bun.file(manifestPath);
+    if (await file.exists()) {
+      return await file.json();
+    }
+  } catch (err) {
+    console.error("Error reading levels manifest:", err);
+  }
+  return {
+    worlds: [
+      {
+        id: "world_1",
+        number: 1,
+        title: "Toybox Playground & Acrobatics",
+        icon: "🌍",
+        levels: [
+          { id: "Level 1-1", file: "levels/1-1.json", title: "Playground", icon: "🐙", desc: "Ground blocks, bouncy cushions & companion sandbox." }
+        ]
+      }
+    ]
+  };
+}
+
 const server = Bun.serve({
   port: PORT,
   async fetch(req) {
@@ -163,20 +189,56 @@ const server = Bun.serve({
       }
     }
 
-    // API: Read/write level.json
+    // API: List worlds and levels catalog
+    if (url.pathname === "/api/levels") {
+      const manifest = await getLevelsManifest();
+      return Response.json(manifest, {
+        headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Cache-Control": "no-cache",
+        },
+      });
+    }
+
+    // API: Read/write level JSON (supports ?id=1-1 or ?file=levels/1-1.json or default level.json)
     if (url.pathname === "/api/level") {
-      const levelPath = join(PUBLIC_DIR, "level.json");
+      const fileParam = url.searchParams.get("file");
+      const idParam = url.searchParams.get("id");
+
+      let targetPath = join(PUBLIC_DIR, "level.json");
+      if (fileParam) {
+        const cleanFile = fileParam.replace(/\.\./g, "").replace(/^\/+/, "");
+        targetPath = join(PUBLIC_DIR, cleanFile);
+      } else if (idParam) {
+        const cleanId = idParam.replace(/^(Level\s*|_)/i, "").replace(/[^0-9_-]/g, "");
+        const possiblePath = join(LEVELS_DIR, `${cleanId}.json`);
+        const possibleFile = Bun.file(possiblePath);
+        if (await possibleFile.exists()) {
+          targetPath = possiblePath;
+        }
+      }
+
       if (req.method === "GET") {
-        const file = Bun.file(levelPath);
-        return new Response(file, {
+        const file = Bun.file(targetPath);
+        if (await file.exists()) {
+          return new Response(file, {
+            headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }
+          });
+        }
+        const defaultFile = Bun.file(join(PUBLIC_DIR, "level.json"));
+        return new Response(defaultFile, {
           headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }
         });
       }
+
       if (req.method === "POST") {
         try {
           const body = await req.json();
-          await writeFile(levelPath, JSON.stringify(body.data || body, null, 2), "utf-8");
-          return Response.json({ success: true }, {
+          await writeFile(targetPath, JSON.stringify(body.data || body, null, 2), "utf-8");
+          if (targetPath.endsWith("1-1.json")) {
+            await writeFile(join(PUBLIC_DIR, "level.json"), JSON.stringify(body.data || body, null, 2), "utf-8").catch(() => {});
+          }
+          return Response.json({ success: true, path: targetPath }, {
             headers: { "Access-Control-Allow-Origin": "*" }
           });
         } catch (err: any) {

@@ -28,54 +28,7 @@
       display: block;
     }
 
-    /* Minimalist Floating HUD - Press 'H' to toggle */
-    #hud {
-      position: fixed;
-      bottom: 20px;
-      left: 50%;
-      transform: translateX(-50%);
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      background: rgba(20, 20, 28, 0.88);
-      backdrop-filter: blur(14px);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 30px;
-      padding: 7px 16px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-      z-index: 100;
-      transition: opacity 0.25s ease, transform 0.25s ease;
-      font-size: 12px;
-    }
-
-    #hud.hidden {
-      opacity: 0;
-      pointer-events: none;
-      transform: translate(-50%, 15px);
-    }
-
-    .level-badge {
-      font-weight: 700;
-      color: #ffffff;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .divider {
-      width: 1px;
-      height: 16px;
-      background: rgba(255, 255, 255, 0.15);
-    }
-
-    .controls-hint {
-      color: #94a3b8;
-      font-size: 11px;
-      display: flex;
-      gap: 8px;
-      align-items: center;
-    }
-
+    /* Helper utility classes for drawer */
     .key-cap {
       background: rgba(255, 255, 255, 0.1);
       border: 1px solid rgba(255, 255, 255, 0.2);
@@ -107,54 +60,6 @@
     .hud-btn:hover {
       background: rgba(255, 255, 255, 0.14);
       transform: translateY(-1px);
-    }
-
-    .hud-btn.active {
-      background: rgba(59, 130, 246, 0.28);
-      border-color: rgba(59, 130, 246, 0.5);
-      color: #60a5fa;
-    }
-
-    .hud-btn.return-btn {
-      background: rgba(59, 130, 246, 0.2);
-      border-color: rgba(59, 130, 246, 0.4);
-      color: #60a5fa;
-    }
-
-    /* Hero Roster Selector */
-    #hero-roster {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .hero-pill {
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 12px;
-      padding: 3px 8px;
-      font-size: 11px;
-      font-weight: 600;
-      color: #94a3b8;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      transition: all 0.15s ease;
-      outline: none;
-    }
-
-    .hero-pill:hover {
-      background: rgba(255, 255, 255, 0.12);
-      color: #ffffff;
-      border-color: rgba(255, 255, 255, 0.25);
-    }
-
-    .hero-pill.active {
-      background: rgba(59, 130, 246, 0.25);
-      border-color: rgba(59, 130, 246, 0.5);
-      color: #60a5fa;
-      box-shadow: 0 0 10px rgba(59, 130, 246, 0.35);
     }
 
     /* Dynamic Trick Callout Banner */
@@ -318,71 +223,29 @@
     </div>
   </aside>
 
-  <!-- Minimal floating HUD: Clean, uncluttered, no top chrome -->
-  <div id="hud">
-    <a href="/" class="hud-btn return-btn" id="btn-return-studio" title="Return to Studio Lab (V)">
-      <span class="key-cap">V</span> 🧸 Studio
-    </a>
-
-    <div class="divider"></div>
-    <div class="level-badge" id="hud-title">🐙 Level 1-1</div>
-
-    <div class="divider"></div>
-    <div id="hero-roster"></div>
-
-    <div class="divider"></div>
-    <!-- Acrobatic & Pluggable Moves -->
-    <div style="display: flex; align-items: center; gap: 4px;">
-      <button class="hud-btn" id="btn-spin" title="Spin Pirouette (E / ↑)"><span class="key-cap">E</span> 🌀 Spin</button>
-      <button class="hud-btn" id="btn-flip" title="Front Flip / Somersault (F / Q)"><span class="key-cap">F</span> 🤸 Front</button>
-      <button class="hud-btn" id="btn-backflip" title="High Backflip (B / Shift+F)"><span class="key-cap">B</span> ✨ Back</button>
-      <button class="hud-btn" id="btn-slam" title="Ground Pound Slam (S / ↓ / X)"><span class="key-cap">S</span> 💥 Slam</button>
-      <button class="hud-btn" id="btn-stand" title="Stand on Hind Legs (Z / K)"><span class="key-cap">Z</span> 🐾 Stand</button>
-      <button class="hud-btn" id="btn-waddle" title="Toggle Waddle / Slide Locomotion (M)"><span class="key-cap">M</span> 🚶 Waddle</button>
-      <button class="hud-btn" id="btn-turntable" title="Turntable Auto-Rotate (T)"><span class="key-cap">T</span> 🔄 Turntable</button>
-    </div>
-
-    <div class="divider"></div>
-    <div class="controls-hint">
-      <span><span class="key-cap">A</span><span class="key-cap">D</span> Run</span>
-      <span><span class="key-cap">Space</span> Bounce</span>
-      <span><span class="key-cap">C</span> Cam</span>
-      <span><span class="key-cap">R</span> Reset</span>
-      <button class="hud-btn" id="btn-toggle-editor" title="Toggle Pop-out Stage Editor (P)">
-        <span class="key-cap">P</span> 🛠️ Stage Edit
-      </button>
-    </div>
-  </div>
+  <!-- Reusable Custom Element Floating Stage HUD -->
+  <stage-hud id="stage-hud" levels-url="/api/levels" no-trick-keys></stage-hud>
 
   <script type="module">
     import { ViewLoop } from './js/engine/view-loop.js';
     import { LEVEL_SCHEMA } from './js/schema/level-schema.js';
     import './js/ui/registry-tree.js';
+    import './js/ui/stage-hud.js';
 
     const canvas = document.getElementById('stage-canvas');
     const loadingEl = document.getElementById('loading');
-    const hudEl = document.getElementById('hud');
-    const hudTitle = document.getElementById('hud-title');
-    const heroRosterEl = document.getElementById('hero-roster');
     const trickBanner = document.getElementById('trick-banner');
     const toast = document.getElementById('toast');
+    const stageHud = document.getElementById('stage-hud');
 
     const editorDrawer = document.getElementById('stage-editor-drawer');
-    const btnToggleEditor = document.getElementById('btn-toggle-editor');
     const btnCloseEditor = document.getElementById('btn-close-editor');
     const btnSaveLevel = document.getElementById('btn-save-level');
     const levelTree = document.getElementById('level-tree');
 
-    const btnSpin = document.getElementById('btn-spin');
-    const btnFlip = document.getElementById('btn-flip');
-    const btnBackflip = document.getElementById('btn-backflip');
-    const btnSlam = document.getElementById('btn-slam');
-    const btnStand = document.getElementById('btn-stand');
-    const btnWaddle = document.getElementById('btn-waddle');
-    const btnTurntable = document.getElementById('btn-turntable');
-
     const viewLoop = new ViewLoop(canvas);
     levelTree.schema = LEVEL_SCHEMA;
+    let currentLevelFile = 'level.json';
 
     function showToast(msg) {
       toast.textContent = msg;
@@ -390,21 +253,21 @@
       setTimeout(() => toast.classList.remove('show'), 2000);
     }
 
-    // Return to Studio callback (Key V or button)
-    viewLoop.onReturnToStudio = () => {
+    // Return to Studio callback (Key V or HUD button)
+    function returnToStudio() {
       window.location.href = '/';
-    };
+    }
+    viewLoop.onReturnToStudio = returnToStudio;
+    stageHud.addEventListener('return-studio', returnToStudio);
 
-    // Toggle Stage Editor callback (Key P or button)
+    // Toggle Stage Editor callback (Key P or HUD button)
     function toggleEditor() {
       editorDrawer.classList.toggle('open');
-      btnToggleEditor.classList.toggle('active', editorDrawer.classList.contains('open'));
     }
     viewLoop.onToggleStageEditor = toggleEditor;
-    btnToggleEditor.addEventListener('click', toggleEditor);
+    stageHud.addEventListener('toggle-editor', toggleEditor);
     btnCloseEditor.addEventListener('click', () => {
       editorDrawer.classList.remove('open');
-      btnToggleEditor.classList.remove('active');
     });
 
     // Dynamic trick callout
@@ -421,6 +284,7 @@
       }, 850);
     }
 
+    // Synchronize acrobatic reactions & status flags with <stage-hud>
     viewLoop.onAcrobaticAction = (type, label) => {
       let trickColor = '#38bdf8';
       if (label?.includes('Corkscrew')) trickColor = '#c084fc';
@@ -435,65 +299,57 @@
       if (type === 'spin' || type === 'flip' || type === 'slam' || type === 'stand') {
         showTrick(label || '✨ Acrobatic!', trickColor);
         if (type === 'stand') {
-          btnStand.classList.toggle('active', viewLoop.physics.repertoire.stand.targetProgress > 0.5);
+          stageHud.setTrickActive('stand', viewLoop.physics.repertoire.stand.targetProgress > 0.5);
         }
       } else if (type === 'locomotion') {
         showToast(label);
-        btnWaddle.classList.toggle('active', viewLoop.physics.repertoire.locomotionMode === 'waddle');
+        stageHud.setTrickActive('waddle', viewLoop.physics.repertoire.locomotionMode === 'waddle');
       } else if (type === 'turntable') {
         showToast(label);
-        btnTurntable.classList.toggle('active', viewLoop.physics.repertoire.autoRotate.isActive);
+        stageHud.setTrickActive('turntable', viewLoop.physics.repertoire.autoRotate.isActive);
       }
     };
 
-    // Acrobatic HUD Button listeners
-    btnSpin.addEventListener('click', () => viewLoop.physics.triggerSpin({ mesh: viewLoop.level?.player?.mesh }));
-    btnFlip.addEventListener('click', () => viewLoop.physics.triggerFlip({ type: 'front', mesh: viewLoop.level?.player?.mesh }));
-    btnBackflip.addEventListener('click', () => viewLoop.physics.triggerFlip({ type: 'back', mesh: viewLoop.level?.player?.mesh }));
-    btnSlam.addEventListener('click', () => viewLoop.physics.triggerSlam({ mesh: viewLoop.level?.player?.mesh }));
-    btnStand.addEventListener('click', () => viewLoop.physics.triggerStand({ mesh: viewLoop.level?.player?.mesh }));
-    btnWaddle.addEventListener('click', () => {
-      const mode = viewLoop.physics.toggleLocomotion();
-      btnWaddle.classList.toggle('active', mode === 'waddle');
-    });
-    btnTurntable.addEventListener('click', () => {
-      const active = viewLoop.physics.toggleAutoRotate();
-      btnTurntable.classList.toggle('active', active);
+    // Forward click actions from <stage-hud> to viewLoop.physics
+    stageHud.addEventListener('trick-trigger', (e) => {
+      const t = e.detail.trick;
+      const mesh = viewLoop.level?.player?.mesh;
+      if (t === 'spin') {
+        viewLoop.physics.triggerSpin({ mesh });
+      } else if (t === 'flip') {
+        viewLoop.physics.triggerFlip({ type: 'front', mesh });
+      } else if (t === 'backflip') {
+        viewLoop.physics.triggerFlip({ type: 'back', mesh });
+      } else if (t === 'slam') {
+        viewLoop.physics.triggerSlam({ mesh });
+      } else if (t === 'stand') {
+        viewLoop.physics.triggerStand({ mesh });
+      } else if (t === 'waddle') {
+        const mode = viewLoop.physics.toggleLocomotion();
+        stageHud.setTrickActive('waddle', mode === 'waddle');
+      } else if (t === 'turntable') {
+        const active = viewLoop.physics.toggleAutoRotate();
+        stageHud.setTrickActive('turntable', active);
+      }
     });
 
-    // Render hero pills
-    function renderHeroes(heroes, activeIndex = 0) {
-      heroRosterEl.innerHTML = '';
-      heroes.forEach((h, idx) => {
-        const btn = document.createElement('button');
-        btn.className = `hero-pill ${idx === activeIndex ? 'active' : ''}`;
-        btn.innerHTML = `<span class="key-cap" style="padding: 1px 4px; font-size: 9px;">${idx + 1}</span> <span>${h.icon || '🧸'} ${h.name}</span>`;
-        btn.addEventListener('click', () => {
-          viewLoop.switchHero(idx);
-          localStorage.setItem('mojinator_active_hero', h.id);
-        });
-        heroRosterEl.appendChild(btn);
-      });
-    }
+    // Character Switching Synchronization
+    stageHud.addEventListener('hero-change', (e) => {
+      const heroId = e.detail.heroId;
+      if (!viewLoop.heroes || viewLoop.heroes.length === 0) return;
+      const idx = viewLoop.heroes.findIndex(h => h.id.toLowerCase() === heroId.toLowerCase());
+      if (idx >= 0) {
+        viewLoop.switchHero(idx);
+      }
+    });
 
     viewLoop.onHeroChange = (hero, index) => {
-      document.querySelectorAll('.hero-pill').forEach((el, i) => {
-        el.classList.toggle('active', i === index);
-      });
-      hudTitle.textContent = `${hero.icon || '🧸'} ${hero.name}`;
-      btnWaddle.classList.toggle('active', viewLoop.physics.repertoire.locomotionMode === 'waddle');
+      stageHud.activeHero = hero.id;
+      stageHud.setTrickActive('waddle', viewLoop.physics.repertoire.locomotionMode === 'waddle');
       localStorage.setItem('mojinator_active_hero', hero.id);
     };
 
-    // Toggle HUD visibility with 'H' key
-    window.addEventListener('keydown', (e) => {
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
-      if (e.code === 'KeyH') {
-        hudEl.classList.toggle('hidden');
-      }
-    });
-
-    // Stage Editor Live Editing
+    // Stage Editor Live Tuning
     levelTree.addEventListener('change', (e) => {
       const { path, value, fullData } = e.detail;
 
@@ -516,16 +372,17 @@
       }
     });
 
-    // Save Level
+    // Save Level to Active Level File
     btnSaveLevel.addEventListener('click', async () => {
       try {
-        const res = await fetch('/api/level', {
+        const saveUrl = currentLevelFile ? `/api/level?file=${encodeURIComponent(currentLevelFile)}` : '/api/level';
+        const res = await fetch(saveUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ data: levelTree.data })
         });
         if (res.ok) {
-          showToast('💾 Saved level.json!');
+          showToast(`💾 Saved ${currentLevelFile}!`);
         } else {
           showToast('Failed to save level');
         }
@@ -534,38 +391,68 @@
       }
     });
 
-    // Start level & sync active hero
-    async function init() {
+    // Dynamic Multi-Level Loading
+    async function loadLevelByFile(file, levelId = null) {
       try {
-        const level = await viewLoop.loadLevel('level.json');
+        loadingEl.classList.remove('fade-out');
+        loadingEl.style.display = 'block';
+        loadingEl.textContent = `🧸 Loading ${levelId || file}...`;
+
+        const level = await viewLoop.loadLevel(file);
+        currentLevelFile = file;
         levelTree.data = level.levelData;
 
-        // Synchronize Active Hero from localStorage or URL parameter ?hero=...
+        if (level.heroes && level.heroes.length > 0) {
+          stageHud.heroes = level.heroes;
+        }
+        if (levelId) {
+          stageHud.activeLevel = levelId;
+        } else if (level.levelData.name || level.levelData.title) {
+          stageHud.activeLevel = level.levelData.name || level.levelData.title;
+        }
+
+        // Re-sync active hero
         const urlParams = new URLSearchParams(window.location.search);
         const heroParam = urlParams.get('hero') || localStorage.getItem('mojinator_active_hero') || 'inky';
-
         let targetHeroIndex = 0;
         if (level.heroes && level.heroes.length > 0) {
           const foundIdx = level.heroes.findIndex(h => h.id.toLowerCase() === heroParam.toLowerCase());
-          if (foundIdx >= 0) {
-            targetHeroIndex = foundIdx;
-          }
+          if (foundIdx >= 0) targetHeroIndex = foundIdx;
+          viewLoop.switchHero(targetHeroIndex);
+          stageHud.activeHero = level.heroes[targetHeroIndex].id;
         }
 
-        if (level.heroes && level.heroes.length > 0) {
-          renderHeroes(level.heroes, targetHeroIndex);
-          if (targetHeroIndex !== 0) {
-            viewLoop.switchHero(targetHeroIndex);
-          }
-          hudTitle.textContent = `${level.heroes[targetHeroIndex].icon || '🧸'} ${level.heroes[targetHeroIndex].name}`;
-          btnWaddle.classList.toggle('active', viewLoop.physics.repertoire.locomotionMode === 'waddle');
-        }
+        stageHud.setTrickActive('waddle', viewLoop.physics.repertoire.locomotionMode === 'waddle');
+        stageHud.setTrickActive('turntable', viewLoop.physics.repertoire.autoRotate.isActive);
 
         loadingEl.classList.add('fade-out');
-        viewLoop.start();
+        setTimeout(() => { loadingEl.style.display = 'none'; }, 400);
+        showToast(`Loaded ${levelId || file}!`);
       } catch (err) {
         console.error('Failed to load level:', err);
-        loadingEl.textContent = `Failed to load level: ${err.message}`;
+        showToast(`Load error: ${err.message}`);
+        loadingEl.textContent = `Failed: ${err.message}`;
+      }
+    }
+
+    // React to Level Switching from HUD (Quick Stepper, Ribbon, Matrix Sheet, or Hotkeys)
+    stageHud.addEventListener('level-change', (e) => {
+      const file = e.detail.file || (e.detail.levelId ? `/api/level?id=${encodeURIComponent(e.detail.levelId)}` : 'level.json');
+      loadLevelByFile(file, e.detail.levelId);
+    });
+
+    // Start initial level
+    async function init() {
+      try {
+        const urlParams = new URLSearchParams(window.location.search);
+        const levelParam = urlParams.get('level') || 'levels/1-1.json';
+        const levelIdParam = urlParams.get('id') || 'Level 1-1';
+
+        await loadLevelByFile(levelParam, levelIdParam);
+        viewLoop.start();
+      } catch (err) {
+        console.error('Failed to init stage:', err);
+        loadingEl.textContent = `Failed to load stage: ${err.message}`;
       }
     }
 
