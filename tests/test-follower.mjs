@@ -233,4 +233,88 @@ function createMockMesh(width = 1.6, height = 1.4, depth = 0.8) {
   console.log(`✅ TEST 4 PASSED: Buddy mimicked player's stand on hind legs and celebrated with joyful spin hop.`);
 }
 
+// TEST 5: NPC-on-NPC Stacking Squash & Elastic Rebound Recovery
+{
+  console.log('\n--- TEST 5: NPC-on-NPC Stacking Squash & Elastic Rebound Recovery ---');
+  const bottomMesh = createMockMesh(1.8, 1.6, 1.0);
+  const topMesh = createMockMesh(1.2, 1.0, 0.6);
+
+  const bottomNpc = new DynamicEntity({
+    id: 'bottom_npc',
+    position: [5.0, 0.0, 0],
+    mass: 2.5,
+    solid: true,
+    behavior: 'idle_bob'
+  }, bottomMesh);
+
+  // Top NPC spawns in the air directly above bottom NPC
+  const topNpc = new DynamicEntity({
+    id: 'top_npc',
+    position: [5.0, 2.5, 0],
+    mass: 0.8,
+    solid: true,
+    behavior: 'idle_bob'
+  }, topMesh);
+
+  const platforms = [{
+    id: 'ground',
+    x: 5.0,
+    y: -0.5,
+    width: 20.0,
+    height: 1.0
+  }];
+
+  const dt = 0.02;
+  const entities = [bottomNpc, topNpc];
+
+  // 1. Settle bottom NPC on ground
+  for (let f = 0; f < 20; f++) {
+    bottomNpc.update(dt, platforms, entities, 28.0, 22.0, null);
+  }
+  assert.ok(bottomNpc.isGrounded, 'Bottom NPC must be grounded on floor');
+
+  // 2. Drop top NPC onto bottom NPC
+  let landedOnBottom = false;
+  let impactSquashObserved = false;
+
+  for (let f = 0; f < 40; f++) {
+    bottomNpc.update(dt, platforms, entities, 28.0, 22.0, null);
+    topNpc.update(dt, platforms, entities, 28.0, 22.0, null);
+
+    if (topNpc.currentPlatform === bottomNpc) {
+      landedOnBottom = true;
+      if (bottomNpc.squash < -0.12) {
+        impactSquashObserved = true;
+      }
+    }
+  }
+
+  assert.strictEqual(landedOnBottom, true, 'Top NPC should land and stack on bottom NPC');
+  assert.strictEqual(impactSquashObserved, true, 'Bottom NPC should experience dynamic impact squish upon landing');
+
+  // 3. Simulate continuous stacking over 60 frames (~1.2s) while top NPC remains on top
+  for (let f = 0; f < 60; f++) {
+    bottomNpc.update(dt, platforms, entities, 28.0, 22.0, null);
+    topNpc.update(dt, platforms, entities, 28.0, 22.0, null);
+  }
+
+  // CRITICAL CHECK: Bottom NPC must NOT stay smushed flat!
+  // It should rebound from initial impact (-0.22) and settle at comfortable resting load compression ~ -0.07 (scaleY ~ 0.93)
+  assert.ok(bottomNpc.scaleY > 0.88, `Bottom NPC scaleY (${bottomNpc.scaleY.toFixed(3)}) must NOT remain smushed flat! (Expected > 0.88)`);
+  assert.ok(bottomNpc.squash > -0.15, `Bottom NPC squash (${bottomNpc.squash.toFixed(3)}) must recover from impact crush! (Expected > -0.15)`);
+
+  // 4. Move top NPC off of bottom NPC (jump / step off)
+  topNpc.x = 8.0;
+  topNpc.y = 0.0;
+  topNpc.currentPlatform = null;
+
+  for (let f = 0; f < 40; f++) {
+    bottomNpc.update(dt, platforms, entities, 28.0, 22.0, null);
+  }
+
+  // Once unloaded, bottom NPC rebounds back to full height
+  assert.ok(bottomNpc.scaleY >= 0.98, `Bottom NPC scaleY (${bottomNpc.scaleY.toFixed(3)}) must rebound to full height (~1.0) after rider departs`);
+  console.log(`✅ TEST 5 PASSED: Bottom NPC squished on impact, rebounded to healthy resting height (${bottomNpc.scaleY.toFixed(3)}), and popped back to 1.0 when unloaded.`);
+}
+
 console.log('\n🎉 ALL BUDDY FOLLOWER UNIT TESTS PASSED!');

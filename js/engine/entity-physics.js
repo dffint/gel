@@ -121,17 +121,25 @@ export class DynamicEntity {
     this.mimicSpinTimer = 0;
     this.mimicSpinProgress = 0;
     this.prevPlayerSlam = false;
+
+    // Weight bearing / Stacking rider state
+    this.hasRider = false;
+    this.prevHasRider = false;
   }
 
-  onLandedOn(playerPhysics) {
+  onLandedOn(lander) {
     // Drop down immediately if standing on hind legs
     this.targetStandProgress = 0;
     this.standTimer = 3.5 + Math.random() * 2.0;
 
-    // Heavy squish when a character lands on top
-    const impactFactor = playerPhysics.acrobaticMode === 'slam' ? 2.2 : 1.0;
-    this.squash = -0.32 * impactFactor;
-    this.squashVel = -5.5 * impactFactor;
+    // Dynamic squish when a character lands on top
+    const isSlam = lander?.acrobaticMode === 'slam' || lander?.repertoire?.slam?.isActive;
+    const landerMass = lander?.mass || lander?.options?.mass || 1.0;
+    const massRatio = THREE.MathUtils.clamp(landerMass / Math.max(0.6, this.mass), 0.7, 1.6);
+    const impactFactor = isSlam ? 2.0 : massRatio;
+
+    this.squash = Math.max(-0.32, -0.22 * impactFactor);
+    this.squashVel = -4.2 * impactFactor;
 
     if (this.behaviorType === 'sentry' || this.behaviorType === 'patrol') {
       this.sentryState = 'patrol_walk';
@@ -178,6 +186,8 @@ export class DynamicEntity {
   update(dt, platforms = [], allEntities = [], gravity = 28.0, friction = 22.0, playerPhysics = null) {
     this.prevX = this.x;
     this.prevY = this.y;
+    this.prevHasRider = this.hasRider;
+    this.hasRider = false;
 
     // Autonomous behavior updates (Sentry patrol, alert, curious stand)
     this.updateBehavior(dt, platforms, playerPhysics);
@@ -294,7 +304,8 @@ export class DynamicEntity {
         for (const other of allEntities) {
           if (other === this || !other.solid) continue;
 
-          const otherTopY = other.y + other.height;
+          const otherEffectiveH = other.height * Math.max(1.0, other.scaleY);
+          const otherTopY = other.y + otherEffectiveH;
           const otherHalfW = other.halfW;
 
           if (this.x + this.halfW > other.x - otherHalfW && this.x - this.halfW < other.x + otherHalfW) {
@@ -304,7 +315,12 @@ export class DynamicEntity {
               this.vy = 0;
               landed = true;
               this.currentPlatform = other;
-              other.onLandedOn(this);
+              other.hasRider = true;
+
+              // Only trigger initial landing squish ONCE when arriving from air
+              if (!this.isGrounded) {
+                other.onLandedOn(this);
+              }
               break;
             }
           }
@@ -342,11 +358,17 @@ export class DynamicEntity {
     this.tiltZ += (targetTilt - this.tiltZ) * Math.min(1.0, dt * 14.0);
 
     this.idlePhase += dt * 3.0;
-    const idleSquash = this.isGrounded && Math.abs(this.vx) < 0.1
-      ? Math.sin(this.idlePhase) * 0.02
-      : 0;
 
-    const springForce = (idleSquash - this.squash) * 160.0 - this.squashVel * 14.0;
+    // Unloading bounce when a rider jumps or steps off
+    if (this.prevHasRider && !this.hasRider) {
+      this.squashVel += 2.8;
+    }
+
+    const targetSquash = this.hasRider
+      ? -0.07 + Math.sin(this.idlePhase) * 0.015
+      : (this.isGrounded && Math.abs(this.vx) < 0.1 ? Math.sin(this.idlePhase) * 0.02 : 0);
+
+    const springForce = (targetSquash - this.squash) * 160.0 - this.squashVel * 14.0;
     this.squashVel += springForce * dt;
     this.squash += this.squashVel * dt;
 
@@ -874,6 +896,7 @@ export class EntityManager {
           // Snap player to current top surface
           playerPhysics.y = entTop;
           playerPhysics.vy = 0;
+          ent.hasRider = true;
           continue;
         }
       }
