@@ -104,6 +104,23 @@ export class DynamicEntity {
     this.standGazePhase = Math.random() * Math.PI * 2;
     this.rotYOffset = 0;
     this.rotXOffset = 0;
+
+    // Follower / Buddy configuration
+    this.followerTargetDistance = bObj.targetDistance !== undefined ? bObj.targetDistance : 2.2;
+    this.followerStopDistance = bObj.stopDistance !== undefined ? bObj.stopDistance : 1.4;
+    this.followerWalkSpeed = bObj.walkSpeed !== undefined ? bObj.walkSpeed : 2.2;
+    this.followerSprintSpeed = bObj.sprintSpeed !== undefined ? bObj.sprintSpeed : 4.0;
+    this.followerSprintDistance = bObj.sprintDistance !== undefined ? bObj.sprintDistance : 4.8;
+    this.followerJumpStrength = bObj.jumpStrength !== undefined ? bObj.jumpStrength : 10.5;
+    this.followerCanJump = bObj.canJump !== false;
+    this.followerMimicTricks = bObj.mimicTricks !== false;
+
+    // Follower runtime state
+    this.followerState = 'idle'; // 'idle' | 'walk' | 'sprint' | 'mimic'
+    this.jumpCooldown = 0;
+    this.mimicSpinTimer = 0;
+    this.mimicSpinProgress = 0;
+    this.prevPlayerSlam = false;
   }
 
   onLandedOn(playerPhysics) {
@@ -167,7 +184,10 @@ export class DynamicEntity {
 
     // 1. Horizontal movement & friction
     this.x += this.vx * dt;
-    if (this.pushCooldown > 0 || (this.behaviorType !== 'sentry' && this.behaviorType !== 'patrol')) {
+    const isMotorDriven = (this.behaviorType === 'sentry' || this.behaviorType === 'patrol' ||
+      ((this.behaviorType === 'follower' || this.behaviorType === 'buddy') && (this.followerState === 'walk' || this.followerState === 'sprint')));
+
+    if (this.pushCooldown > 0 || !isMotorDriven) {
       if (this.vx > 0) {
         this.vx = Math.max(0, this.vx - friction * dt);
       } else if (this.vx < 0) {
@@ -292,6 +312,10 @@ export class DynamicEntity {
       }
     }
 
+    if (landed && !this.isGrounded) {
+      this.squash = -0.18;
+      this.squashVel = 4.2;
+    }
     this.isGrounded = landed;
     if (!landed) {
       this.currentPlatform = null;
@@ -458,6 +482,159 @@ export class DynamicEntity {
             this.facing = -this.facing;
             this.rotYOffset = 0;
             this.sentryState = 'patrol_walk';
+          }
+        }
+      }
+    } else if (this.behaviorType === 'follower' || this.behaviorType === 'buddy') {
+      if (this.jumpCooldown > 0) {
+        this.jumpCooldown -= dt;
+      }
+
+      if (this.pushCooldown > 0) {
+        this.targetStandProgress = 0.0;
+        return;
+      }
+
+      if (!playerPhysics) {
+        this.followerState = 'idle';
+        this.vx = 0;
+        return;
+      }
+
+      const dx = playerPhysics.x - this.x;
+      const dy = playerPhysics.y - this.y;
+      const distX = Math.abs(dx);
+      const dist = Math.sqrt(dx * dx + dy * dy);
+
+      // 1. Trick Mimicry & Reaction
+      if (this.followerMimicTricks) {
+        // A. Stand on hind legs mimicry
+        const playerStanding = (playerPhysics.repertoire?.stand?.standProgress > 0.15 ||
+                                playerPhysics.repertoire?.stand?.targetProgress > 0.5);
+        if (playerStanding && dist < 6.5) {
+          let headroomClear = true;
+          const targetHeadY = this.y + this.height * 1.34;
+          for (const plat of platforms) {
+            if (plat.isEntity || plat.entity === this) continue;
+            const pMinX = plat.x - plat.width * 0.5;
+            const pMaxX = plat.x + plat.width * 0.5;
+            const pMinY = plat.y - plat.height * 0.5;
+            if (this.x + this.halfW > pMinX && this.x - this.halfW < pMaxX) {
+              if (pMinY > this.y + this.height * 0.5 && pMinY < targetHeadY + 0.1) {
+                headroomClear = false;
+                break;
+              }
+            }
+          }
+          if (headroomClear) {
+            this.targetStandProgress = 1.0;
+          }
+        } else if (!playerStanding && this.targetStandProgress > 0) {
+          this.targetStandProgress = 0.0;
+        }
+
+        // B. Spin mimicry (joyful spin hop)
+        const playerSpinning = playerPhysics.repertoire?.spin?.isActive;
+        if (playerSpinning && this.mimicSpinTimer <= 0 && dist < 6.5) {
+          this.mimicSpinTimer = 0.65;
+          this.mimicSpinProgress = 0;
+          if (this.isGrounded && this.jumpCooldown <= 0) {
+            this.vy = 4.8;
+            this.isGrounded = false;
+            this.squash = -0.22;
+            this.squashVel = 4.0;
+            this.jumpCooldown = 0.5;
+          }
+        }
+
+        if (this.mimicSpinTimer > 0) {
+          this.mimicSpinTimer -= dt;
+          this.mimicSpinProgress += dt * (Math.PI * 2 / 0.65);
+          this.rotYOffset = this.mimicSpinProgress;
+          if (this.mimicSpinTimer <= 0) {
+            this.rotYOffset = 0;
+          }
+        }
+
+        // C. Slam reaction (startled squash on player meteor slam nearby)
+        const playerSlamming = playerPhysics.repertoire?.slam?.isActive;
+        if (playerSlamming && !this.prevPlayerSlam && dist < 5.5) {
+          this.squash = -0.32;
+          this.squashVel = -4.8;
+          this.targetStandProgress = 0.0;
+        }
+        this.prevPlayerSlam = !!playerSlamming;
+      }
+
+      // If currently mimicking spin in place, pause locomotion
+      if (this.mimicSpinTimer > 0 && this.isGrounded) {
+        this.vx *= 0.8;
+        return;
+      }
+
+      // 2. Orient toward player
+      if (distX > 0.22) {
+        this.facing = dx > 0 ? 1 : -1;
+      }
+
+      // 3. Proximity Locomotion Zones
+      if (distX < this.followerStopDistance) {
+        // Crowding / Personal space: stop
+        this.followerState = 'idle';
+        this.vx = 0;
+        this.tiltZ *= 0.8;
+      } else if (distX <= this.followerTargetDistance) {
+        // Comfortable following zone: idle / gentle settle
+        this.followerState = 'idle';
+        this.vx *= 0.82;
+        this.tiltZ *= 0.8;
+      } else {
+        // Active follow (Walk or Sprint)
+        const isSprinting = distX > this.followerSprintDistance;
+        this.followerState = isSprinting ? 'sprint' : 'walk';
+        const speed = isSprinting ? this.followerSprintSpeed : this.followerWalkSpeed;
+        const dir = dx > 0 ? 1 : -1;
+
+        // Drop to all fours when running
+        this.targetStandProgress = 0.0;
+
+        this.vx = dir * speed;
+        this.walkPhase += dt * (speed * (isSprinting ? 7.2 : 5.4));
+        this.tiltZ = -dir * (Math.sin(this.walkPhase) * (isSprinting ? 0.16 : 0.10));
+
+        // 4. Autonomous Obstacle / Step / Gap Jumping
+        if (this.followerCanJump && this.isGrounded && this.jumpCooldown <= 0) {
+          const probeX = this.x + dir * (this.halfW + 0.38);
+          let obstacleAhead = false;
+          let hasFloorAhead = false;
+
+          for (const plat of platforms) {
+            if (plat.isEntity || plat.entity === this) continue;
+            const pMinX = plat.x - plat.width * 0.5;
+            const pMaxX = plat.x + plat.width * 0.5;
+            const pTopY = plat.y + plat.height * 0.5;
+            const pMinY = plat.y - plat.height * 0.5;
+
+            if (probeX >= pMinX && probeX <= pMaxX) {
+              if (Math.abs(this.y - pTopY) < 0.45) {
+                hasFloorAhead = true;
+              }
+              if (pTopY > this.y + 0.15 && pMinY < this.y + this.height + 0.5) {
+                obstacleAhead = true;
+              }
+            }
+          }
+
+          const shouldJumpObstacle = obstacleAhead && (playerPhysics.y >= this.y - 0.2);
+          const shouldJumpElevatedPlayer = (dy > 0.75 && distX < 3.2);
+          const shouldJumpGap = !hasFloorAhead && (dy >= -1.2);
+
+          if (shouldJumpObstacle || shouldJumpElevatedPlayer || shouldJumpGap) {
+            this.vy = this.followerJumpStrength;
+            this.isGrounded = false;
+            this.jumpCooldown = 0.75;
+            this.squash = -0.22;
+            this.squashVel = 3.5;
           }
         }
       }
