@@ -21,6 +21,12 @@ export class JumpMove extends BaseMove {
       physics.currentPlatform.entity.squashVel = -5.0;
       physics.currentPlatform.entity.squash = -0.25;
     }
+    if (physics.currentPlatform?.isSeesaw && physics.currentPlatform.seesaw) {
+      const vBeam = physics.currentPlatform.seesaw.getSurfaceVelocityY(physics.x);
+      if (vBeam > 0) {
+        jumpSpeed += vBeam * 0.75;
+      }
+    }
 
     physics.vy = jumpSpeed;
     physics.squashVel = -6.5 - speedRatio * 2.0;

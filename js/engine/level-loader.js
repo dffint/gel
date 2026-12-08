@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { computeModelMetrics } from './geometry-utils.js';
+import { KineticSeesaw } from './kinetic-seesaw.js';
 
 export class LevelLoader {
   constructor() {
@@ -172,6 +173,7 @@ export class LevelLoader {
       levelData,
       platforms: [],
       platformMeshes: [],
+      seesaws: [],
       entities: [],
       player: null,
       npcs: [],
@@ -229,7 +231,13 @@ export class LevelLoader {
 
     // Build all entities from level.json
     for (const ent of levelData.entities) {
-      if (ent.role === 'platform') {
+      if (ent.role === 'seesaw' || ent.type === 'seesaw' || ent.behavior === 'seesaw') {
+        const seesaw = new KineticSeesaw(ent);
+        const mesh = seesaw.createVisualMesh();
+        result.seesaws.push(seesaw);
+        result.platforms.push(seesaw.collider);
+        result.platformMeshes.push(mesh);
+      } else if (ent.role === 'platform') {
         const plat = this.createPlatformMesh(ent);
         result.platforms.push(plat.collider);
         result.platformMeshes.push(plat.mesh);

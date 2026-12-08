@@ -207,7 +207,7 @@ export class DynamicEntity {
 
     // Horizontal wall collisions against static platforms
     for (const plat of platforms) {
-      if (plat.isEntity || plat.entity === this) continue;
+      if (plat.isEntity || plat.isSeesaw || plat.entity === this) continue;
       if (this.currentPlatform === plat) continue;
 
       const platMinX = plat.x - plat.width * 0.5;
@@ -249,7 +249,7 @@ export class DynamicEntity {
     // Ceiling Underside Collisions against static platforms
     if (this.vy > 0) {
       for (const plat of platforms) {
-        if (plat.isEntity || plat.entity === this) continue;
+        if (plat.isEntity || plat.isSeesaw || plat.entity === this) continue;
 
         const platMinX = plat.x - plat.width * 0.5;
         const platMaxX = plat.x + plat.width * 0.5;
@@ -279,22 +279,47 @@ export class DynamicEntity {
     const prevFootY = this.prevY;
 
     if (this.vy <= 0) {
-      for (const plat of platforms) {
-        // Skip self if self platform collider is present
-        if (plat.entity === this) continue;
+      // If already standing on a kinetic seesaw, keep foot snapped to tilted surface while within bounds
+      if (this.isGrounded && this.currentPlatform?.isSeesaw && this.currentPlatform.seesaw) {
+        const seesaw = this.currentPlatform.seesaw;
+        if (seesaw.isWithinBounds(this.x)) {
+          this.y = seesaw.getSurfaceY(this.x);
+          this.vy = 0;
+          landed = true;
+        } else {
+          this.currentPlatform = null;
+        }
+      }
 
-        const platMinX = plat.x - plat.width * 0.5;
-        const platMaxX = plat.x + plat.width * 0.5;
-        const platTopY = plat.y + plat.height * 0.5;
+      if (!landed) {
+        for (const plat of platforms) {
+          // Skip self if self platform collider is present
+          if (plat.entity === this) continue;
 
-        if (this.x + this.halfW > platMinX && this.x - this.halfW < platMaxX) {
-          const fallSweep = Math.max(0.24, -this.vy * dt * 1.5);
-          if (prevFootY >= platTopY - fallSweep && footY <= platTopY) {
-            this.y = platTopY;
-            this.vy = 0;
-            landed = true;
-            this.currentPlatform = plat;
-            break;
+          let platMinX, platMaxX, platTopY;
+          if (plat.isSeesaw && plat.seesaw) {
+            platMinX = plat.seesaw.getMinX();
+            platMaxX = plat.seesaw.getMaxX();
+            platTopY = plat.seesaw.getSurfaceY(this.x);
+          } else {
+            platMinX = plat.x - plat.width * 0.5;
+            platMaxX = plat.x + plat.width * 0.5;
+            platTopY = plat.y + plat.height * 0.5;
+          }
+
+          if (this.x + this.halfW > platMinX && this.x - this.halfW < platMaxX) {
+            const fallSweep = Math.max(0.24, -this.vy * dt * 1.5);
+            if (prevFootY >= platTopY - fallSweep && footY <= platTopY) {
+              this.y = platTopY;
+              const impactVy = this.vy;
+              this.vy = 0;
+              landed = true;
+              this.currentPlatform = plat;
+              if (!this.isGrounded && plat.isSeesaw && plat.seesaw) {
+                plat.seesaw.onEntityLanded(this.x, this.mass || 1.0, impactVy, false, this);
+              }
+              break;
+            }
           }
         }
       }
@@ -463,9 +488,9 @@ export class DynamicEntity {
 
             for (const plat of platforms) {
               if (plat.isEntity || plat.entity === this) continue;
-              const pMinX = plat.x - plat.width * 0.5;
-              const pMaxX = plat.x + plat.width * 0.5;
-              const pTopY = plat.y + plat.height * 0.5;
+              const pMinX = plat.isSeesaw ? plat.seesaw.getMinX() : (plat.x - plat.width * 0.5);
+              const pMaxX = plat.isSeesaw ? plat.seesaw.getMaxX() : (plat.x + plat.width * 0.5);
+              const pTopY = plat.isSeesaw ? plat.seesaw.getSurfaceY(probeX) : (plat.y + plat.height * 0.5);
 
               if (probeX >= pMinX && probeX <= pMaxX && Math.abs(this.y - pTopY) < 0.45) {
                 hasFloorAhead = true;
@@ -832,7 +857,7 @@ export class EntityManager {
   clampEntityToWalls(ent) {
     if (!this.platforms) return;
     for (const plat of this.platforms) {
-      if (plat.isEntity || plat.entity === ent) continue;
+      if (plat.isEntity || plat.isSeesaw || plat.entity === ent) continue;
       const pMinX = plat.x - plat.width * 0.5;
       const pMaxX = plat.x + plat.width * 0.5;
       const pTopY = plat.y + plat.height * 0.5;
@@ -952,7 +977,7 @@ export class EntityManager {
           // Pin against static platform walls if pushed into them
           if (this.platforms) {
             for (const plat of this.platforms) {
-              if (plat.isEntity || plat.entity === ent) continue;
+              if (plat.isEntity || plat.isSeesaw || plat.entity === ent) continue;
               const pMinX = plat.x - plat.width * 0.5;
               const pMaxX = plat.x + plat.width * 0.5;
               const pTopY = plat.y + plat.height * 0.5;

@@ -401,6 +401,7 @@ export class ViewLoop {
       }
     }
     this.entityManager.clear();
+    this.seesaws = [];
     this.physics.vx = 0;
     this.physics.vy = 0;
     this.physics.squash = 0;
@@ -413,6 +414,7 @@ export class ViewLoop {
     const newLevel = await this.loader.loadLevel(levelUrl);
     this.clearLevel();
     this.level = newLevel;
+    this.seesaws = this.level.seesaws || [];
 
     // Apply level camera & environment
     if (this.level.levelData.camera) {
@@ -522,6 +524,13 @@ export class ViewLoop {
       // 1. Combine static platforms and dynamic entity top surfaces for stacking
       const entitySurfaces = this.entityManager.getPlatformSurfaces();
       const allPlatforms = [...this.level.platforms, ...entitySurfaces];
+
+      // 1b. Update Kinetic Seesaws (torque simulation, angle clamping, catapult impulses)
+      if (this.seesaws && this.seesaws.length > 0) {
+        for (const seesaw of this.seesaws) {
+          seesaw.update(dt, this.physics, this.entityManager.entities);
+        }
+      }
 
       // 2. Update Dynamic Entities (gravity, platforms, stacking, squishy elasticity, sentry AI)
       this.entityManager.update(dt, this.level.platforms, this.physics);

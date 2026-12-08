@@ -193,7 +193,7 @@ export class BouncePhysicsController {
 
     // 2. Horizontal Wall Collisions against Static Platforms
     for (const plat of platforms) {
-      if (plat.isEntity) continue;
+      if (plat.isEntity || plat.isSeesaw) continue;
       if (this.isGrounded && this.currentPlatform === plat) continue;
 
       const platMinX = plat.x - plat.width * 0.5;
@@ -253,7 +253,7 @@ export class BouncePhysicsController {
     // 5. Ceiling Underside Collision (Bonk head)
     if (this.vy > 0) {
       for (const plat of platforms) {
-        if (plat.isEntity) continue;
+        if (plat.isEntity || plat.isSeesaw) continue;
 
         const platMinX = plat.x - plat.width * 0.5;
         const platMaxX = plat.x + plat.width * 0.5;
@@ -284,43 +284,69 @@ export class BouncePhysicsController {
     const prevFootY = prevY;
 
     if (this.vy <= 0) {
-      for (const plat of platforms) {
-        const platMinX = plat.x - plat.width * 0.5;
-        const platMaxX = plat.x + plat.width * 0.5;
-        const platTopY = plat.y + plat.height * 0.5;
-        const platMinY = plat.y - plat.height * 0.5;
+      // If already grounded on a kinetic seesaw, keep glued to tilted surface while within beam span
+      if (this.isGrounded && this.currentPlatform?.isSeesaw && this.currentPlatform.seesaw) {
+        const seesaw = this.currentPlatform.seesaw;
+        if (seesaw.isWithinBounds(this.x)) {
+          this.y = seesaw.getSurfaceY(this.x);
+          this.vy = 0;
+          landed = true;
+        } else {
+          this.currentPlatform = null;
+        }
+      }
 
-        const hTol = plat.isEntity ? halfW * 0.45 : halfW * 0.85;
+      if (!landed) {
+        for (const plat of platforms) {
+          let platMinX, platMaxX, platTopY, platMinY;
+          if (plat.isSeesaw && plat.seesaw) {
+            platMinX = plat.seesaw.getMinX();
+            platMaxX = plat.seesaw.getMaxX();
+            platTopY = plat.seesaw.getSurfaceY(this.x);
+            platMinY = platTopY - (plat.height || 0.3);
+          } else {
+            platMinX = plat.x - plat.width * 0.5;
+            platMaxX = plat.x + plat.width * 0.5;
+            platTopY = plat.y + plat.height * 0.5;
+            platMinY = plat.y - plat.height * 0.5;
+          }
 
-        if (this.x + hTol > platMinX && this.x - hTol < platMaxX) {
-          const fallSweep = Math.max(0.24, -this.vy * dt * 1.5);
-          if (prevFootY >= platTopY - fallSweep && footY <= platTopY && footY >= platMinY - 0.15) {
-            this.y = platTopY;
-            this.vy = 0;
-            landed = true;
-            this.currentPlatform = plat;
+          const hTol = plat.isEntity ? halfW * 0.45 : halfW * 0.85;
 
-            if (!this.isGrounded) {
-              if (plat.isEntity && plat.entity) {
-                plat.entity.onLandedOn(this);
+          if (this.x + hTol > platMinX && this.x - hTol < platMaxX) {
+            const fallSweep = Math.max(0.24, -this.vy * dt * 1.5);
+            if (prevFootY >= platTopY - fallSweep && footY <= platTopY && footY >= platMinY - 0.25) {
+              this.y = platTopY;
+              const impactVy = this.vy;
+              this.vy = 0;
+              landed = true;
+              this.currentPlatform = plat;
+
+              if (!this.isGrounded) {
+                if (plat.isEntity && plat.entity) {
+                  plat.entity.onLandedOn(this);
+                }
+                if (plat.isSeesaw && plat.seesaw) {
+                  plat.seesaw.onEntityLanded(this.x, opts.mass || 1.0, impactVy, true, this);
+                }
+
+                if (this.repertoire.slam.isActive) {
+                  this.squash = -0.58;
+                  this.squashVel = 7.0;
+                  if (this.onCameraShake) this.onCameraShake(0.35);
+                } else if (this.repertoire.flip.isActive) {
+                  this.squash = opts.landingSquash * 1.25;
+                  this.squashVel = opts.landingSquashVel * 1.25;
+                } else if (this.repertoire.spin.isActive) {
+                  this.squash = opts.landingSquash * 1.2;
+                  this.squashVel = opts.landingSquashVel * 1.2;
+                } else {
+                  this.squash = opts.landingSquash;
+                  this.squashVel = opts.landingSquashVel;
+                }
               }
-
-              if (this.repertoire.slam.isActive) {
-                this.squash = -0.58;
-                this.squashVel = 7.0;
-                if (this.onCameraShake) this.onCameraShake(0.35);
-              } else if (this.repertoire.flip.isActive) {
-                this.squash = opts.landingSquash * 1.25;
-                this.squashVel = opts.landingSquashVel * 1.25;
-              } else if (this.repertoire.spin.isActive) {
-                this.squash = opts.landingSquash * 1.2;
-                this.squashVel = opts.landingSquashVel * 1.2;
-              } else {
-                this.squash = opts.landingSquash;
-                this.squashVel = opts.landingSquashVel;
-              }
+              break;
             }
-            break;
           }
         }
       }
