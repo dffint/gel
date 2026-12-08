@@ -61,6 +61,7 @@ export class DynamicEntity {
     this.scaleXZ = 1;
     this.scaleY = 1;
     this.tiltZ = 0;
+    this.walkTiltZ = 0;
     this.pushCooldown = 0;
 
     // Idle animation phase
@@ -205,10 +206,51 @@ export class DynamicEntity {
       }
     }
 
-    // Horizontal wall collisions against static platforms
+    // Horizontal wall collisions against static platforms & kinetic seesaws
     for (const plat of platforms) {
-      if (plat.isEntity || plat.isSeesaw || plat.entity === this) continue;
+      if (plat.isEntity || plat.entity === this) continue;
       if (this.currentPlatform === plat) continue;
+
+      // Seesaw horizontal blocking (End caps & sloping ceiling wedges)
+      if (plat.isSeesaw && plat.seesaw) {
+        const seesaw = plat.seesaw;
+        const minX = seesaw.getMinX();
+        const maxX = seesaw.getMaxX();
+
+        if (this.x + this.halfW > minX && this.x - this.halfW < maxX) {
+          const evalX = Math.max(minX, Math.min(maxX, this.x));
+          const beamTopY = seesaw.getSurfaceY(evalX);
+          const beamBottomY = seesaw.getBottomSurfaceY(evalX);
+
+          const feetY = this.y;
+          const effectiveH = this.height * Math.max(1.0, this.scaleY);
+          const headY = this.y + effectiveH;
+          const vertOverlap = (feetY < beamTopY - 0.08) && (headY > beamBottomY + 0.06);
+
+          if (vertOverlap) {
+            const cameFromLeft = this.prevX + this.halfW <= minX + 0.25 || (this.vx > 0 && this.prevX < minX);
+            const cameFromRight = this.prevX - this.halfW >= maxX - 0.25 || (this.vx < 0 && this.prevX > maxX);
+
+            if (cameFromLeft) {
+              this.x = minX - this.halfW;
+              if (this.vx > 0) this.vx = 0;
+            } else if (cameFromRight) {
+              this.x = maxX + this.halfW;
+              if (this.vx < 0) this.vx = 0;
+            } else if (feetY < beamBottomY && headY > beamBottomY) {
+              // Underneath beam: moving into a descending sloping ceiling wedge stops horizontal progress
+              if (seesaw.angle > 0 && this.vx < 0) {
+                this.x = this.prevX;
+                this.vx = 0;
+              } else if (seesaw.angle < 0 && this.vx > 0) {
+                this.x = this.prevX;
+                this.vx = 0;
+              }
+            }
+          }
+        }
+        continue;
+      }
 
       const platMinX = plat.x - plat.width * 0.5;
       const platMaxX = plat.x + plat.width * 0.5;
@@ -246,10 +288,42 @@ export class DynamicEntity {
     this.vy -= gravity * dt;
     this.y += this.vy * dt;
 
-    // Ceiling Underside Collisions against static platforms
+    // Ceiling Underside Collisions against static platforms and seesaw underside
     if (this.vy > 0) {
       for (const plat of platforms) {
-        if (plat.isEntity || plat.isSeesaw || plat.entity === this) continue;
+        if (plat.isEntity || plat.entity === this) continue;
+
+        // Kinetic seesaw underside bonk
+        if (plat.isSeesaw && plat.seesaw) {
+          const seesaw = plat.seesaw;
+          const minX = seesaw.getMinX();
+          const maxX = seesaw.getMaxX();
+
+          if (this.x + this.halfW * 0.85 > minX && this.x - this.halfW * 0.85 < maxX) {
+            const evalX = Math.max(minX, Math.min(maxX, this.x));
+            const effectiveH = this.height * Math.max(1.0, this.scaleY);
+            const headY = this.y + effectiveH;
+            const prevHeadY = this.prevY + effectiveH;
+            const beamBottomY = seesaw.getBottomSurfaceY(evalX);
+            const beamTopY = seesaw.getSurfaceY(evalX);
+            const sweepTolerance = Math.max(0.22, this.vy * dt * 1.5);
+
+            if ((prevHeadY <= beamBottomY + sweepTolerance || this.y < beamBottomY) && headY >= beamBottomY && this.y < beamTopY - 0.05) {
+              this.y = beamBottomY - effectiveH;
+              const bonkVy = this.vy;
+              this.vy = -1.5;
+              this.squash = -0.15;
+              this.squashVel = 2.0;
+
+              // Deliver upward angular impulse to seesaw
+              if (typeof seesaw.onUndersideImpact === 'function') {
+                seesaw.onUndersideImpact(this.x, this.mass || 1.0, bonkVy);
+              }
+              break;
+            }
+          }
+          continue;
+        }
 
         const platMinX = plat.x - plat.width * 0.5;
         const platMaxX = plat.x + plat.width * 0.5;
@@ -296,20 +370,22 @@ export class DynamicEntity {
           // Skip self if self platform collider is present
           if (plat.entity === this) continue;
 
-          let platMinX, platMaxX, platTopY;
+          let platMinX, platMaxX, platTopY, platMinY;
           if (plat.isSeesaw && plat.seesaw) {
             platMinX = plat.seesaw.getMinX();
             platMaxX = plat.seesaw.getMaxX();
             platTopY = plat.seesaw.getSurfaceY(this.x);
+            platMinY = plat.seesaw.getBottomSurfaceY(this.x);
           } else {
             platMinX = plat.x - plat.width * 0.5;
             platMaxX = plat.x + plat.width * 0.5;
             platTopY = plat.y + plat.height * 0.5;
+            platMinY = plat.y - plat.height * 0.5;
           }
 
           if (this.x + this.halfW > platMinX && this.x - this.halfW < platMaxX) {
             const fallSweep = Math.max(0.24, -this.vy * dt * 1.5);
-            if (prevFootY >= platTopY - fallSweep && footY <= platTopY) {
+            if (prevFootY >= platTopY - fallSweep && footY <= platTopY && footY >= platMinY - 0.25) {
               this.y = platTopY;
               const impactVy = this.vy;
               this.vy = 0;
@@ -378,8 +454,11 @@ export class DynamicEntity {
       this.pushCooldown = Math.max(0, this.pushCooldown - dt);
     }
 
-    // Lean tilt damped back to 0
-    const targetTilt = -this.vx * 0.035;
+    // Lean tilt & slope tilt (NPC aligns with seesaw slope while grounded)
+    const slopeTilt = (this.isGrounded && this.currentPlatform?.isSeesaw && this.currentPlatform.seesaw)
+      ? this.currentPlatform.seesaw.angle
+      : 0;
+    const targetTilt = slopeTilt - this.vx * 0.035;
     this.tiltZ += (targetTilt - this.tiltZ) * Math.min(1.0, dt * 14.0);
 
     this.idlePhase += dt * 3.0;
@@ -479,7 +558,7 @@ export class DynamicEntity {
         if (this.sentryState === 'patrol_walk') {
           this.vx = this.facing * this.sentrySpeed;
           this.walkPhase += dt * (this.sentrySpeed * 5.0);
-          this.tiltZ = -this.facing * (Math.sin(this.walkPhase) * 0.10);
+          this.walkTiltZ = -this.facing * (Math.sin(this.walkPhase) * 0.10);
 
           // Ledge Raycast Probe ahead
           if (this.sentryTurnAtLedges && this.isGrounded) {
@@ -519,7 +598,7 @@ export class DynamicEntity {
           }
         } else if (this.sentryState === 'patrol_pause') {
           this.vx = 0;
-          this.tiltZ *= 0.8;
+          this.walkTiltZ *= 0.8;
           this.sentryPauseTimer -= dt;
 
           const progress = 1.0 - (this.sentryPauseTimer / Math.max(0.1, this.sentryPauseAtEnds));
@@ -629,12 +708,12 @@ export class DynamicEntity {
         // Crowding / Personal space: stop
         this.followerState = 'idle';
         this.vx = 0;
-        this.tiltZ *= 0.8;
+        this.walkTiltZ *= 0.8;
       } else if (distX <= this.followerTargetDistance) {
         // Comfortable following zone: idle / gentle settle
         this.followerState = 'idle';
         this.vx *= 0.82;
-        this.tiltZ *= 0.8;
+        this.walkTiltZ *= 0.8;
       } else {
         // Active follow (Walk or Sprint)
         const isSprinting = distX > this.followerSprintDistance;
@@ -647,7 +726,7 @@ export class DynamicEntity {
 
         this.vx = dir * speed;
         this.walkPhase += dt * (speed * (isSprinting ? 7.2 : 5.4));
-        this.tiltZ = -dir * (Math.sin(this.walkPhase) * (isSprinting ? 0.16 : 0.10));
+        this.walkTiltZ = -dir * (Math.sin(this.walkPhase) * (isSprinting ? 0.16 : 0.10));
 
         // 4. Autonomous Obstacle / Step / Gap Jumping
         if (this.followerCanJump && this.isGrounded && this.jumpCooldown <= 0) {
@@ -729,25 +808,23 @@ export class DynamicEntity {
 
   applyTransform() {
     if (!this.mesh) return;
+    this.mesh.rotation.order = 'ZYX';
     this.mesh.position.set(this.x, this.y, this.z);
     this.mesh.scale.set(
       this.baseScale.x * this.scaleXZ,
       this.baseScale.y * this.scaleY,
       this.baseScale.z * this.scaleXZ
     );
-    if (this.tiltZ !== undefined) {
-      this.mesh.rotation.z = this.tiltZ;
-    }
-    if (this.rotXOffset !== undefined) {
-      this.mesh.rotation.x = this.baseRotX + this.rotXOffset;
-    }
     let facingRotY = 0;
     if (this.naturalFacing) {
       facingRotY = (this.naturalFacing === 'left')
         ? (this.facing > 0 ? Math.PI : 0)
         : (this.facing > 0 ? 0 : Math.PI);
     }
-    this.mesh.rotation.y = this.baseRotY + facingRotY + (this.rotYOffset || 0);
+    const rotX = (this.rotXOffset !== undefined) ? (this.baseRotX + this.rotXOffset) : this.baseRotX;
+    const rotY = this.baseRotY + facingRotY + (this.rotYOffset || 0);
+    const rotZ = (this.tiltZ || 0) + (this.walkTiltZ || 0);
+    this.mesh.rotation.set(rotX, rotY, rotZ, 'ZYX');
   }
 }
 

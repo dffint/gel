@@ -191,10 +191,50 @@ export class BouncePhysicsController {
     const effectiveScaleY = Math.max(1.0, (this.scaleY || 1.0) * (this.moveOffsets?.scaleYMultiplier || 1.0));
     const playerHeight = opts.colliderHeight * effectiveScaleY;
 
-    // 2. Horizontal Wall Collisions against Static Platforms
+    // 2. Horizontal Wall Collisions against Static Platforms & Kinetic Seesaws
     for (const plat of platforms) {
-      if (plat.isEntity || plat.isSeesaw) continue;
+      if (plat.isEntity) continue;
       if (this.isGrounded && this.currentPlatform === plat) continue;
+
+      // Seesaw horizontal blocking (End caps & sloping ceiling wedges)
+      if (plat.isSeesaw && plat.seesaw) {
+        const seesaw = plat.seesaw;
+        const minX = seesaw.getMinX();
+        const maxX = seesaw.getMaxX();
+
+        if (this.x + halfW > minX && this.x - halfW < maxX) {
+          const evalX = Math.max(minX, Math.min(maxX, this.x));
+          const beamTopY = seesaw.getSurfaceY(evalX);
+          const beamBottomY = seesaw.getBottomSurfaceY(evalX);
+
+          const feetY = this.y;
+          const headY = this.y + playerHeight;
+          const vertOverlap = (feetY < beamTopY - 0.08) && (headY > beamBottomY + 0.06);
+
+          if (vertOverlap) {
+            const cameFromLeft = prevX + halfW <= minX + 0.25 || (this.vx > 0 && prevX < minX);
+            const cameFromRight = prevX - halfW >= maxX - 0.25 || (this.vx < 0 && prevX > maxX);
+
+            if (cameFromLeft) {
+              this.x = minX - halfW;
+              if (this.vx > 0) this.vx = 0;
+            } else if (cameFromRight) {
+              this.x = maxX + halfW;
+              if (this.vx < 0) this.vx = 0;
+            } else if (feetY < beamBottomY && headY > beamBottomY) {
+              // Underneath beam: moving into a descending sloping ceiling wedge stops horizontal progress
+              if (seesaw.angle > 0 && this.vx < 0) {
+                this.x = prevX;
+                this.vx = 0;
+              } else if (seesaw.angle < 0 && this.vx > 0) {
+                this.x = prevX;
+                this.vx = 0;
+              }
+            }
+          }
+        }
+        continue;
+      }
 
       const platMinX = plat.x - plat.width * 0.5;
       const platMaxX = plat.x + plat.width * 0.5;
@@ -236,9 +276,12 @@ export class BouncePhysicsController {
     while (rotDiff < -Math.PI) rotDiff += Math.PI * 2;
     this.currentRotationY += rotDiff * Math.min(1.0, dt * 14.0);
 
-    // Running tilt
-    const targetTilt = -this.vx * 0.04;
-    this.tiltZ += (targetTilt - this.tiltZ) * Math.min(1.0, dt * 12.0);
+    // Running tilt & slope tilt (character aligns with seesaw slope while grounded)
+    const slopeTilt = (this.isGrounded && this.currentPlatform?.isSeesaw && this.currentPlatform.seesaw)
+      ? this.currentPlatform.seesaw.angle
+      : 0;
+    const targetTilt = slopeTilt - this.vx * 0.04;
+    this.tiltZ += (targetTilt - this.tiltZ) * Math.min(1.0, dt * 14.0);
 
     // 4. Vertical Physics (Gravity & Slam state)
     if (this.repertoire.slam.isActive && this.repertoire.slam.slamState === 'stall') {
@@ -250,10 +293,45 @@ export class BouncePhysicsController {
     const prevY = this.y;
     this.y += this.vy * dt;
 
-    // 5. Ceiling Underside Collision (Bonk head)
+    // 5. Ceiling Underside Collision (Bonk head against solid platforms or seesaw underside)
     if (this.vy > 0) {
       for (const plat of platforms) {
-        if (plat.isEntity || plat.isSeesaw) continue;
+        if (plat.isEntity) continue;
+
+        // Kinetic Seesaw Underside Collision
+        if (plat.isSeesaw && plat.seesaw) {
+          const seesaw = plat.seesaw;
+          const minX = seesaw.getMinX();
+          const maxX = seesaw.getMaxX();
+
+          if (this.x + halfW * 0.75 > minX && this.x - halfW * 0.75 < maxX) {
+            const evalX = Math.max(minX, Math.min(maxX, this.x));
+            const beamBottomY = seesaw.getBottomSurfaceY(evalX);
+            const beamTopY = seesaw.getSurfaceY(evalX);
+            const headY = this.y + playerHeight;
+            const prevHeadY = prevY + playerHeight;
+            const sweepSpeed = Math.max(0.24, this.vy * dt * 1.5);
+
+            if ((prevHeadY <= beamBottomY + sweepSpeed || this.y < beamBottomY) && headY >= beamBottomY && this.y < beamTopY - 0.05) {
+              this.y = beamBottomY - playerHeight;
+              const bonkVy = this.vy;
+              this.vy = -Math.max(2.2, Math.abs(this.vy) * 0.4);
+              this.squash = -0.25;
+              this.squashVel = 5.2;
+
+              // Deliver realistic upward angular impulse to seesaw beam
+              if (typeof seesaw.onUndersideImpact === 'function') {
+                const mass = opts.mass || 1.0;
+                seesaw.onUndersideImpact(this.x, mass, bonkVy);
+              }
+
+              if (this.onCameraShake) this.onCameraShake(0.08);
+              if (this.onAcrobaticAction) this.onAcrobaticAction('bonk', '💥 Bonk!');
+              break;
+            }
+          }
+          continue;
+        }
 
         const platMinX = plat.x - plat.width * 0.5;
         const platMaxX = plat.x + plat.width * 0.5;
@@ -303,7 +381,7 @@ export class BouncePhysicsController {
             platMinX = plat.seesaw.getMinX();
             platMaxX = plat.seesaw.getMaxX();
             platTopY = plat.seesaw.getSurfaceY(this.x);
-            platMinY = platTopY - (plat.height || 0.3);
+            platMinY = plat.seesaw.getBottomSurfaceY(this.x);
           } else {
             platMinX = plat.x - plat.width * 0.5;
             platMaxX = plat.x + plat.width * 0.5;
@@ -417,8 +495,9 @@ export class BouncePhysicsController {
     const rotY = this.currentRotationY + (off.rotYOffset || 0);
     const rotZ = this.tiltZ + (off.rotZ || 0) + (off.tiltZ || 0);
 
+    mesh.rotation.order = 'ZYX';
     mesh.position.set(posX, posY, posZ);
-    mesh.rotation.set(rotX, rotY, rotZ);
+    mesh.rotation.set(rotX, rotY, rotZ, 'ZYX');
 
     const scaleYMult = off.scaleYMultiplier || 1.0;
     const scaleXZMult = off.scaleXZMultiplier || 1.0;

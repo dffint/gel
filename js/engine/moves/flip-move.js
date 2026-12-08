@@ -145,10 +145,10 @@ export class FlipMove extends BaseMove {
     // By determining the displacement between the unrotated and rotated pivot in world space,
     // we translate the mesh origin so that the true physical center of gravity stays invariant.
     const facingRotY = physics.currentRotationY || 0;
-    const eulerInit = new THREE.Euler(0, facingRotY, 0, 'XYZ');
+    const eulerInit = new THREE.Euler(0, facingRotY, 0, 'ZYX');
     const pInit = this.pivot.clone().applyEuler(eulerInit);
 
-    const eulerRot = new THREE.Euler(0, facingRotY, currentAngle, 'XYZ');
+    const eulerRot = new THREE.Euler(0, facingRotY, currentAngle, 'ZYX');
     const pRot = this.pivot.clone().applyEuler(eulerRot);
 
     const offsetX = pInit.x - pRot.x;

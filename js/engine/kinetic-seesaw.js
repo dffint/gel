@@ -96,13 +96,59 @@ export class KineticSeesaw {
   }
 
   /**
-   * Returns exact top surface Y at a given world X coordinate
+   * Returns exact top surface Y at a given world X coordinate.
+   * Accurately accounts for plank half-height, the top rim strip (0.06m),
+   * and the target cushion launch pads (0.08m) at either end so rider paws
+   * rest cleanly on top of the visible surface without sinking.
    */
   getSurfaceY(worldX) {
     const cosA = Math.cos(this.angle);
     if (Math.abs(cosA) < 0.001) return this.y;
-    // Exact tilted surface equation:
-    return this.y + (worldX - this.x) * Math.tan(this.angle) + (this.height * 0.5) / cosA;
+
+    // Coordinate along the beam longitudinal axis (pivot is s = 0)
+    const s = (worldX - this.x) / cosA;
+    const halfL = this.length * 0.5;
+    const absS = Math.abs(s);
+
+    // Visual geometry heights (matching createVisualMesh)
+    const topH = 0.06;  // Top rim strip
+    const padH = 0.08;  // Cushion pad thickness
+    const padInner = halfL - 1.38;
+
+    let padContribution = 0;
+    if (absS >= padInner) {
+      if (absS >= padInner + 0.12) {
+        padContribution = padH;
+      } else {
+        // Smooth 12cm ramp onto the pad so stepping on doesn't jerk
+        padContribution = padH * ((absS - padInner) / 0.12);
+      }
+    }
+
+    const clearance = 0.024; // Generous resting clearance so all paws sit cleanly above visible mesh
+    const totalH = (this.height * 0.5) + topH + padContribution + clearance;
+    return this.y + (worldX - this.x) * Math.tan(this.angle) + totalH / cosA;
+  }
+
+  /**
+   * Returns exact underside Y at a given world X coordinate.
+   * Accurately accounts for plank bottom and end bumper shock absorbers
+   * for realistic ceiling head bonk collisions from below.
+   */
+  getBottomSurfaceY(worldX) {
+    const cosA = Math.cos(this.angle);
+    if (Math.abs(cosA) < 0.001) return this.y;
+
+    const s = (worldX - this.x) / cosA;
+    const halfL = this.length * 0.5;
+    const absS = Math.abs(s);
+
+    // End bumper shock absorbers are located underneath beam tips (|s| ~ halfL - 0.25)
+    const isBumper = Math.abs(absS - (halfL - 0.25)) < 0.22;
+    const bumperH = isBumper ? 0.22 : 0.0;
+
+    const bottomH = (this.height * 0.5) + bumperH;
+    return this.y + (worldX - this.x) * Math.tan(this.angle) - bottomH / cosA;
   }
 
   /**
@@ -144,6 +190,22 @@ export class KineticSeesaw {
     if (downwardSpeed > 14.0 && Math.abs(arm) > 0.4) {
       this.checkShockwaveLaunch(arm < 0 ? 1 : -1, Math.abs(deltaOmega));
     }
+  }
+
+  /**
+   * Impact handler when an entity or player bonks the underside of the beam from below
+   */
+  onUndersideImpact(worldX, mass, upwardVy) {
+    const arm = worldX - this.x;
+    const upwardSpeed = Math.abs(upwardVy);
+    const J = mass * upwardSpeed * 0.85;
+    const totalInertia = this.baseInertia + mass * arm * arm;
+
+    // Upward impulse at arm:
+    // arm > 0 (right arm): creates CCW torque (+deltaOmega, pushes right side UP)
+    // arm < 0 (left arm): creates CW torque (-deltaOmega, pushes left side UP)
+    const deltaOmega = (arm * J) / totalInertia;
+    this.angularVelocity += deltaOmega;
   }
 
   /**
