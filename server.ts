@@ -253,7 +253,10 @@ const server = Bun.serve({
         const payload = await req.json();
         const input = payload.input || payload.emoji || payload.svg;
         if (!input) {
-          return new Response("Missing input (emoji or svg)", { status: 400 });
+          return Response.json({ success: false, error: "Missing input (emoji or svg)" }, {
+            status: 400,
+            headers: { "Access-Control-Allow-Origin": "*" }
+          });
         }
 
         const options = payload.options || {};
@@ -327,7 +330,10 @@ const server = Bun.serve({
         });
       } catch (err: any) {
         console.error("API /convert error:", err);
-        return new Response(`Conversion failed: ${err.message}`, { status: 500 });
+        return Response.json({ success: false, error: `Conversion failed: ${err.message}` }, {
+          status: 500,
+          headers: { "Access-Control-Allow-Origin": "*" }
+        });
       }
     }
 

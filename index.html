@@ -920,7 +920,7 @@
           })
         });
 
-        const data = await res.json();
+        const data = await res.json().catch(() => ({ success: false, error: `HTTP ${res.status}: ${res.statusText}` }));
         if (data.success) {
           showToast(`🎉 Forged ${data.filename}!`);
           await loadModelsList();
@@ -936,7 +936,7 @@
           showToast(`Forge failed: ${data.error || 'Server error'}`);
         }
       } catch (err) {
-        showToast(`Forge error: ${err.message}`);
+        showToast(`Forge error: ${err.message} (Is the dev server running on port 3001?)`);
       } finally {
         btnForge.textContent = '🔨 Forge 3D Model';
         btnForge.disabled = false;
@@ -971,7 +971,7 @@
 
       try {
         const res = await fetch('/api/upload', { method: 'POST', body: form });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({ success: false, error: `HTTP ${res.status}: ${res.statusText}` }));
         if (data.success) {
           showToast(`Imported ${data.filename}!`);
           await loadModelsList();
