@@ -1,5 +1,5 @@
 /**
- * Type-based Grammar and Schema Definitions for Mojinator Sidecar files.
+ * Type-based Grammar and Schema Definitions for GEL Sidecar files.
  * Used by <registry-tree> to configure bounded controls, dropdowns, and formatting.
  */
 export const SIDECAR_SCHEMA = {

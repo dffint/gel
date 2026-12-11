@@ -1,0 +1,202 @@
+{
+  "id": "level_02_02",
+  "title": "Buddy Follower Lab - Level 2-2",
+  "camera": {
+    "mode": "2.5d",
+    "fov": 42,
+    "distanceZ": 7.0,
+    "offsetY": 1.8,
+    "lookAhead": 0.6,
+    "smoothing": 0.08,
+    "bounds": {
+      "minX": -2.0,
+      "maxX": 28.0,
+      "minY": -0.5,
+      "maxY": 8.0
+    }
+  },
+  "environment": {
+    "background": "#1e1b4b",
+    "fog": {
+      "enabled": true,
+      "color": "#1e1b4b",
+      "near": 12,
+      "far": 38
+    },
+    "lighting": {
+      "ambient": 1.1,
+      "key": { "intensity": 2.4, "position": [4, 8, 5] },
+      "fill": { "intensity": 0.9, "position": [-3, 2, 4] },
+      "rim": { "intensity": 1.5, "position": [-4, -2, -5] }
+    }
+  },
+  "heroes": [
+    {
+      "key": "1",
+      "id": "inky",
+      "name": "Inky",
+      "icon": "🐙",
+      "source": "glb/inky_min.glb",
+      "sidecar": "sidecar/inky.sidecar.json",
+      "naturalFacing": "right",
+      "scale": [1, 1, 1]
+    },
+    {
+      "key": "2",
+      "id": "mrmeow",
+      "name": "MrMeow",
+      "icon": "🐈️",
+      "source": "glb/mrmeow_min.glb",
+      "sidecar": "sidecar/mrmeow.sidecar.json",
+      "naturalFacing": "left",
+      "scale": [0.88, 0.88, 0.88]
+    },
+    {
+      "key": "3",
+      "id": "ellie",
+      "name": "Ellie",
+      "icon": "🐘",
+      "source": "glb/ellie_min.glb",
+      "sidecar": "sidecar/ellie.sidecar.json",
+      "naturalFacing": "left",
+      "scale": [1.12, 1.12, 1.12]
+    }
+  ],
+  "entities": [
+    {
+      "id": "player",
+      "role": "player",
+      "source": "glb/inky_min.glb",
+      "sidecar": "sidecar/inky.sidecar.json",
+      "position": [-0.6, 0, 0],
+      "scale": [1, 1, 1],
+      "rotation": [0, 0, 0]
+    },
+    {
+      "id": "ground_start",
+      "role": "platform",
+      "position": [3.0, -0.6, 0],
+      "size": [12.0, 1.2, 2.8],
+      "color": "#312e81",
+      "topColor": "#4338ca",
+      "border": true
+    },
+    {
+      "id": "companion_ellie",
+      "role": "npc",
+      "name": "Ellie Buddy",
+      "source": "glb/ellie_min.glb",
+      "naturalFacing": "left",
+      "position": [2.2, 0.0, 0],
+      "scale": [0.95, 0.95, 0.95],
+      "mass": 2.8,
+      "solid": true,
+      "pushable": true,
+      "behavior": {
+        "type": "follower",
+        "targetDistance": 2.2,
+        "stopDistance": 1.4,
+        "walkSpeed": 2.2,
+        "sprintSpeed": 4.2,
+        "sprintDistance": 4.5,
+        "jumpStrength": 10.5,
+        "canJump": true,
+        "mimicTricks": true
+      }
+    },
+    {
+      "id": "companion_pip",
+      "role": "npc",
+      "name": "Pip Kitten",
+      "source": "glb/mrmeow_min.glb",
+      "naturalFacing": "left",
+      "position": [4.4, 0.0, 0],
+      "scale": [0.72, 0.72, 0.72],
+      "mass": 0.6,
+      "solid": true,
+      "pushable": true,
+      "behavior": {
+        "type": "follower",
+        "targetDistance": 1.8,
+        "stopDistance": 1.2,
+        "walkSpeed": 2.4,
+        "sprintSpeed": 4.6,
+        "sprintDistance": 4.0,
+        "jumpStrength": 11.2,
+        "canJump": true,
+        "mimicTricks": true
+      }
+    },
+    {
+      "id": "step_1",
+      "role": "platform",
+      "position": [8.0, 0.5, 0],
+      "size": [1.8, 1.0, 2.0],
+      "color": "#3730a3",
+      "topColor": "#4f46e5"
+    },
+    {
+      "id": "step_2",
+      "role": "platform",
+      "position": [10.5, 1.3, 0],
+      "size": [1.8, 1.0, 2.0],
+      "color": "#4338ca",
+      "topColor": "#6366f1"
+    },
+    {
+      "id": "high_deck",
+      "role": "platform",
+      "position": [13.5, 2.1, 0],
+      "size": [3.2, 0.6, 2.0],
+      "color": "#6366f1",
+      "topColor": "#818cf8"
+    },
+    {
+      "id": "leap_island",
+      "role": "platform",
+      "position": [18.2, 2.1, 0],
+      "size": [2.8, 0.6, 2.0],
+      "color": "#f59e0b",
+      "topColor": "#fbbf24"
+    },
+    {
+      "id": "lookout_tower",
+      "role": "platform",
+      "position": [22.5, 3.2, 0],
+      "size": [3.4, 0.6, 2.0],
+      "color": "#ec4899",
+      "topColor": "#f472b6"
+    },
+    {
+      "id": "summit_scout",
+      "role": "npc",
+      "name": "Summit Lookout",
+      "source": "glb/mrmeow_min.glb",
+      "naturalFacing": "left",
+      "position": [22.5, 3.6, 0],
+      "scale": [0.82, 0.82, 0.82],
+      "mass": 0.8,
+      "solid": true,
+      "pushable": true,
+      "behavior": {
+        "type": "sentry",
+        "speed": 1.1,
+        "minX": 21.2,
+        "maxX": 23.8,
+        "turnAtLedges": true,
+        "pauseAtEnds": 1.2,
+        "alertDistance": 3.0,
+        "alertAction": "curious_stand"
+      }
+    },
+    {
+      "id": "ground_right",
+      "role": "platform",
+      "position": [20.0, -0.6, 0],
+      "size": [14.0, 1.2, 2.8],
+      "color": "#312e81",
+      "topColor": "#4338ca",
+      "border": true
+    }
+  ]
+}

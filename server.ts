@@ -1,4 +1,4 @@
-import { readdir, stat, readFile, writeFile } from "node:fs/promises";
+import { readdir, stat, readFile, writeFile, copyFile } from "node:fs/promises";
 import { join, basename } from "node:path";
 import { generateToyGLB } from "./js/toy-builder.js";
 
@@ -175,16 +175,57 @@ const server = Bun.serve({
       if (req.method === "POST") {
         try {
           const body = await req.json();
-          const targetId = body.id || id;
-          if (!targetId) return new Response("Missing id", { status: 400 });
+          const data = body.data || body;
+          let targetId = body.id || id;
+          const oldId = body.oldId || id || targetId;
+
+          // If target GLB file is specified in data, synchronize ID to match target GLB
+          if (data.glb && typeof data.glb === 'string') {
+            const glbBase = basename(data.glb).replace(/\.glb$/i, "").replace(/_min$/i, "");
+            if (glbBase) {
+              targetId = glbBase;
+            }
+          }
+
           const cleanId = basename(targetId).replace(/\.sidecar\.json$/, "").replace(/\.json$/, "");
+          const cleanOldId = basename(oldId).replace(/\.sidecar\.json$/, "").replace(/\.json$/, "");
+
+          // Ensure sidecar.glb references the synchronized GLB path
+          const glbFilename = `${cleanId}_min.glb`;
+          data.glb = `glb/${glbFilename}`;
+
+          // Write updated sidecar
           const filePath = join(SIDECAR_DIR, `${cleanId}.sidecar.json`);
-          await writeFile(filePath, JSON.stringify(body.data || body, null, 2), "utf-8");
-          return Response.json({ success: true, id: cleanId }, {
+          await writeFile(filePath, JSON.stringify(data, null, 2), "utf-8");
+
+          // If renamed and source GLB exists, copy to target GLB if target does not yet exist
+          const oldGlbPath = join(GLB_DIR, `${cleanOldId}_min.glb`);
+          const newGlbPath = join(GLB_DIR, glbFilename);
+          let glbCloned = false;
+          if (cleanId !== cleanOldId) {
+            const oldGlbFile = Bun.file(oldGlbPath);
+            const newGlbFile = Bun.file(newGlbPath);
+            if (await oldGlbFile.exists() && !(await newGlbFile.exists())) {
+              await copyFile(oldGlbPath, newGlbPath);
+              glbCloned = true;
+            }
+          }
+
+          return Response.json({
+            success: true,
+            id: cleanId,
+            filename: glbFilename,
+            sidecarFilename: `${cleanId}.sidecar.json`,
+            renamed: cleanId !== cleanOldId,
+            glbCloned
+          }, {
             headers: { "Access-Control-Allow-Origin": "*" }
           });
         } catch (err: any) {
-          return new Response(`Failed to save sidecar: ${err.message}`, { status: 500 });
+          return Response.json({ success: false, error: `Failed to save sidecar: ${err.message}` }, {
+            status: 500,
+            headers: { "Access-Control-Allow-Origin": "*" }
+          });
         }
       }
     }
@@ -247,11 +288,12 @@ const server = Bun.serve({
       }
     }
 
-    // API: Convert Emoji or SVG into 3D GLB + Sidecar (svg2glb UI interface)
+    // API: Convert Emoji or SVG into 3D GLB + Sidecar (svg2glb UI interface & Re-Forge)
     if (url.pathname === "/api/convert" && req.method === "POST") {
       try {
         const payload = await req.json();
-        const input = payload.input || payload.emoji || payload.svg;
+        const sidecarPayload = payload.sidecar;
+        const input = payload.input || payload.emoji || payload.svg || sidecarPayload?.emoji || sidecarPayload?.svg;
         if (!input) {
           return Response.json({ success: false, error: "Missing input (emoji or svg)" }, {
             status: 400,
@@ -259,8 +301,21 @@ const server = Bun.serve({
           });
         }
 
-        const options = payload.options || {};
-        const safeName = (payload.name || "custom_toy")
+        // Merge extrusion and material options from payload or sidecar
+        const options = {
+          ...(sidecarPayload?.extrusion || {}),
+          ...(sidecarPayload?.material || {}),
+          ...(payload.options || {})
+        };
+
+        // Determine target filename and ID
+        let rawName = payload.name || sidecarPayload?.name || "custom_toy";
+        if (sidecarPayload?.glb && typeof sidecarPayload.glb === 'string') {
+          const glbBase = basename(sidecarPayload.glb).replace(/\.glb$/i, "").replace(/_min$/i, "");
+          if (glbBase) rawName = glbBase;
+        }
+
+        const safeName = rawName
           .toLowerCase()
           .replace(/[^a-z0-9_-]/g, "_")
           .replace(/_+/g, "_");
@@ -268,17 +323,17 @@ const server = Bun.serve({
         const glbFilename = `${safeName}_min.glb`;
         const glbFilePath = join(GLB_DIR, glbFilename);
 
-        console.log(`[API /convert] Generating 3D Toy for "${input}" -> ${glbFilename}`);
+        console.log(`[API /convert] Generating 3D Toy for "${input}" -> ${glbFilename} (tech: ${options.technique || 'smooth-vinyl'}, depth: ${options.depthScale || 0.28})`);
         const result = await generateToyGLB(input, {
           ...options,
-          name: payload.name || options.name
+          name: payload.name || sidecarPayload?.name || options.name
         });
 
         // Write GLB
         await writeFile(glbFilePath, result.buffer);
 
-        // Save sidecar if provided or generated
-        const sidecarData = payload.sidecar || {
+        // Update or generate sidecar
+        const sidecarData = sidecarPayload || {
           name: payload.name || "Custom Toy",
           emoji: typeof input === 'string' && input.length < 10 ? input : undefined,
           glb: `glb/${glbFilename}`,
@@ -314,6 +369,19 @@ const server = Bun.serve({
           }
         };
 
+        // Guarantee synced GLB reference and updated extrusion/material
+        sidecarData.glb = `glb/${glbFilename}`;
+        if (!sidecarData.extrusion) sidecarData.extrusion = {};
+        if (options.technique) sidecarData.extrusion.technique = options.technique;
+        if (options.depthScale !== undefined) sidecarData.extrusion.depthScale = Number(options.depthScale);
+        if (options.resolution !== undefined) sidecarData.extrusion.resolution = Number(options.resolution);
+        if (options.dilate !== undefined) sidecarData.extrusion.dilate = Boolean(options.dilate);
+
+        if (!sidecarData.material) sidecarData.material = {};
+        if (options.roughness !== undefined) sidecarData.material.roughness = Number(options.roughness);
+        if (options.metalness !== undefined) sidecarData.material.metalness = Number(options.metalness);
+        if (options.clearcoat !== undefined) sidecarData.material.clearcoat = Number(options.clearcoat);
+
         const sidecarFilename = `${safeName}.sidecar.json`;
         const sidecarFilePath = join(SIDECAR_DIR, sidecarFilename);
         await writeFile(sidecarFilePath, JSON.stringify(sidecarData, null, 2), "utf-8");
@@ -331,6 +399,35 @@ const server = Bun.serve({
       } catch (err: any) {
         console.error("API /convert error:", err);
         return Response.json({ success: false, error: `Conversion failed: ${err.message}` }, {
+          status: 500,
+          headers: { "Access-Control-Allow-Origin": "*" }
+        });
+      }
+    }
+
+    // API: Save raw GLB binary buffer (for baking custom or modified scene models)
+    if (url.pathname === "/api/save-glb" && req.method === "POST") {
+      try {
+        const id = url.searchParams.get("id");
+        if (!id) return Response.json({ success: false, error: "Missing id parameter" }, { status: 400 });
+        const cleanId = basename(id).replace(/\.glb$/i, "").replace(/_min$/i, "");
+        const glbFilename = `${cleanId}_min.glb`;
+        const glbFilePath = join(GLB_DIR, glbFilename);
+        const arrayBuffer = await req.arrayBuffer();
+        if (!arrayBuffer || arrayBuffer.byteLength === 0) {
+          return Response.json({ success: false, error: "Empty GLB buffer" }, { status: 400 });
+        }
+        await writeFile(glbFilePath, Buffer.from(arrayBuffer));
+        return Response.json({
+          success: true,
+          id: cleanId,
+          filename: glbFilename,
+          glbUrl: `/glb/${glbFilename}`
+        }, {
+          headers: { "Access-Control-Allow-Origin": "*" }
+        });
+      } catch (err: any) {
+        return Response.json({ success: false, error: `Failed to save GLB: ${err.message}` }, {
           status: 500,
           headers: { "Access-Control-Allow-Origin": "*" }
         });
@@ -451,7 +548,7 @@ const server = Bun.serve({
 });
 
 console.log(`\n======================================================`);
-console.log(`🧸 Mojinator Studio & 2.5D Stage Server running with Bun!`);
+console.log(`🧸 GEL Studio & 2.5D Stage Server running with Bun!`);
 console.log(`✨ Studio Lab:   http://localhost:${server.port}/`);
 console.log(`🎮 2.5D Stage:   http://localhost:${server.port}/stage.html`);
 console.log(`📁 Serving .glb from:     ${GLB_DIR}`);

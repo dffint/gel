@@ -1,0 +1,33 @@
+{
+  "name": "Ellie the Elephant",
+  "emoji": "1f418",
+  "glb": "glb/ellie_min.glb",
+  "naturalFacing": "left",
+  "extrusion": {
+    "technique": "smooth-vinyl",
+    "depthScale": 0.32,
+    "resolution": 120,
+    "dilate": true
+  },
+  "material": {
+    "style": "classic",
+    "roughness": 0.22,
+    "metalness": 0.02,
+    "clearcoat": 0.25
+  },
+  "physics": {
+    "jumpVelocity": 6.4,
+    "runJumpBoost": 0.16,
+    "gravity": 17.5,
+    "moveSpeed": 4.2,
+    "bounceStiffness": 130,
+    "bounceDamping": 12,
+    "landingSquash": -0.48,
+    "landingSquashVel": 5.2
+  },
+  "collider": {
+    "type": "box",
+    "size": [2.38, 2.14, 0.88],
+    "offset": [0, 1.07, 0]
+  }
+}

@@ -6,7 +6,7 @@ import { loadSidecar } from './js/emoji-extractor.js';
 
 function printHelp() {
   console.log(`
-🎨 Mojinator svg2glb: Standalone Headless SVG/Emoji to 3D Toy GLB Generator
+🎨 GEL svg2glb: Standalone Headless SVG/Emoji to 3D Toy GLB Generator
 
 Usage:
   bun svg2glb <input> [sidecar] [options]
@@ -141,7 +141,7 @@ async function main() {
     } catch (_) {}
   }
 
-  console.log('🎨 Mojinator svg2glb');
+  console.log('🎨 GEL svg2glb');
   console.log('────────────────────────────────────────────────────────────');
   console.log(`📥 Input:       ${inputSource}`);
   if (sidecarPath) {

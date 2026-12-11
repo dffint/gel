@@ -1,0 +1,212 @@
+{
+  "id": "level_01",
+  "title": "2.5D Toy Meadow - Level 1",
+  "camera": {
+    "mode": "2.5d",
+    "fov": 42,
+    "distanceZ": 6.2,
+    "offsetY": 1.4,
+    "lookAhead": 0.6,
+    "smoothing": 0.08,
+    "bounds": {
+      "minX": -2.0,
+      "maxX": 22.0,
+      "minY": -0.5,
+      "maxY": 6.0
+    }
+  },
+  "environment": {
+    "background": "#14141d",
+    "fog": {
+      "enabled": true,
+      "color": "#14141d",
+      "near": 10,
+      "far": 35
+    },
+    "lighting": {
+      "ambient": 0.95,
+      "key": { "intensity": 2.2, "position": [4, 7, 5] },
+      "fill": { "intensity": 0.8, "position": [-3, 2, 4] },
+      "rim": { "intensity": 1.4, "position": [-4, -2, -5] }
+    }
+  },
+  "heroes": [
+    {
+      "key": "1",
+      "id": "inky",
+      "name": "Inky",
+      "icon": "🐙",
+      "source": "glb/inky_min.glb",
+      "sidecar": "sidecar/inky.sidecar.json",
+      "naturalFacing": "right",
+      "scale": [1, 1, 1]
+    },
+    {
+      "key": "2",
+      "id": "mrmeow",
+      "name": "MrMeow",
+      "icon": "🐈️",
+      "source": "glb/mrmeow_min.glb",
+      "sidecar": "sidecar/mrmeow.sidecar.json",
+      "naturalFacing": "left",
+      "scale": [0.88, 0.88, 0.88]
+    },
+    {
+      "key": "3",
+      "id": "mrsmeow",
+      "name": "MrsMeow",
+      "icon": "🐈‍⬛",
+      "source": "glb/mrsmeow_min.glb",
+      "sidecar": "sidecar/mrsmeow.sidecar.json",
+      "naturalFacing": "left",
+      "scale": [0.92, 0.92, 0.92]
+    },
+    {
+      "key": "4",
+      "id": "ellie",
+      "name": "Ellie",
+      "icon": "🐘",
+      "source": "glb/ellie_min.glb",
+      "sidecar": "sidecar/ellie.sidecar.json",
+      "naturalFacing": "left",
+      "scale": [1.12, 1.12, 1.12]
+    },
+    {
+      "key": "5",
+      "id": "bunny",
+      "name": "Bunny",
+      "icon": "🐇",
+      "source": "glb/bunny_min.glb",
+      "sidecar": "sidecar/bunny.sidecar.json",
+      "naturalFacing": "left",
+      "scale": [1.12, 1.12, 1.12]
+    },
+    {
+      "key": "6",
+      "id": "eagle",
+      "name": "Eagle",
+      "icon": "🦅",
+      "source": "glb/eagle_min.glb",
+      "sidecar": "sidecar/eagle.sidecar.json",
+      "naturalFacing": "left",
+      "scale": [1.12, 1.12, 1.12]
+    }
+  ],
+  "entities": [
+    {
+      "id": "player",
+      "role": "player",
+      "source": "glb/inky_min.glb",
+      "sidecar": "sidecar/inky.sidecar.json",
+      "position": [-0.6, 0, 0],
+      "scale": [1, 1, 1],
+      "rotation": [0, 0, 0]
+    },
+    {
+      "id": "ground_main",
+      "role": "platform",
+      "position": [10.0, -0.6, 0],
+      "size": [28.0, 1.2, 2.8],
+      "color": "#242432",
+      "topColor": "#343448",
+      "border": true
+    },
+    {
+      "id": "buddy_meow",
+      "role": "npc",
+      "name": "Kitten Buddy",
+      "source": "glb/mrmeow_min.glb",
+      "position": [1.6, 0.0, 0],
+      "scale": [0.72, 0.72, 0.72],
+      "mass": 0.65,
+      "solid": true,
+      "pushable": true,
+      "behavior": "curious_stand"
+    },
+    {
+      "id": "block_step_1",
+      "role": "platform",
+      "position": [3.2, 0.9, 0],
+      "size": [1.4, 0.45, 1.6],
+      "color": "#3b82f6",
+      "topColor": "#60a5fa"
+    },
+    {
+      "id": "block_step_2",
+      "role": "platform",
+      "position": [5.8, 1.9, 0],
+      "size": [1.6, 0.45, 1.6],
+      "color": "#10b981",
+      "topColor": "#34d399"
+    },
+    {
+      "id": "npc_mrmeow",
+      "role": "npc",
+      "name": "MrMeow",
+      "source": "glb/mrmeow_min.glb",
+      "position": [5.8, 2.15, 0],
+      "scale": [0.82, 0.82, 0.82],
+      "rotation": [0, -0.3, 0],
+      "mass": 0.85,
+      "solid": true,
+      "pushable": true,
+      "behavior": "curious_stand"
+    },
+    {
+      "id": "block_step_3",
+      "role": "platform",
+      "position": [8.6, 2.9, 0],
+      "size": [1.8, 0.45, 1.6],
+      "color": "#f59e0b",
+      "topColor": "#fbbf24"
+    },
+    {
+      "id": "ledge_high",
+      "role": "platform",
+      "position": [13.2, 3.7, 0],
+      "size": [4.8, 0.55, 2.0],
+      "color": "#8b5cf6",
+      "topColor": "#a78bfa"
+    },
+    {
+      "id": "npc_mrsmeow",
+      "role": "npc",
+      "name": "MrsMeow",
+      "source": "glb/mrsmeow_min.glb",
+      "position": [13.2, 4.0, 0],
+      "scale": [0.95, 0.95, 0.95],
+      "rotation": [0, -0.6, 0],
+      "mass": 0.95,
+      "solid": true,
+      "pushable": true,
+      "behavior": "idle_bob"
+    },
+    {
+      "id": "npc_ellie",
+      "role": "npc",
+      "name": "Ellie the Elephant",
+      "source": "glb/ellie_min.glb",
+      "position": [18.2, 0, 0],
+      "scale": [1.05, 1.05, 1.05],
+      "rotation": [0, -0.9, 0],
+      "mass": 3.4,
+      "solid": true,
+      "pushable": true,
+      "behavior": "idle_bob"
+    },
+    {
+      "id": "backdrop_hill_1",
+      "role": "scenery",
+      "position": [5.0, 2.0, -3.5],
+      "size": [5.5, 4.0, 0.2],
+      "color": "#1b1b28"
+    },
+    {
+      "id": "backdrop_hill_2",
+      "role": "scenery",
+      "position": [14.0, 2.5, -4.5],
+      "size": [7.0, 5.0, 0.2],
+      "color": "#181822"
+    }
+  ]
+}

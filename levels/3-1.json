@@ -1,0 +1,121 @@
+{
+  "id": "level_03_01",
+  "title": "Kinetic Dominoes - Level 3-1",
+  "camera": {
+    "mode": "2.5d",
+    "fov": 42,
+    "distanceZ": 7.2,
+    "offsetY": 1.8,
+    "lookAhead": 0.6,
+    "smoothing": 0.08,
+    "bounds": {
+      "minX": -2.0,
+      "maxX": 28.0,
+      "minY": -0.5,
+      "maxY": 8.0
+    }
+  },
+  "environment": {
+    "background": "#022c22",
+    "fog": {
+      "enabled": true,
+      "color": "#022c22",
+      "near": 12,
+      "far": 40
+    },
+    "lighting": {
+      "ambient": 1.1,
+      "key": { "intensity": 2.5, "position": [5, 9, 6] },
+      "fill": { "intensity": 0.9, "position": [-3, 2, 4] },
+      "rim": { "intensity": 1.5, "position": [-4, -2, -5] }
+    }
+  },
+  "heroes": [
+    {
+      "key": "1",
+      "id": "inky",
+      "name": "Inky",
+      "icon": "🐙",
+      "source": "glb/inky_min.glb",
+      "sidecar": "sidecar/inky.sidecar.json",
+      "naturalFacing": "right",
+      "scale": [1, 1, 1]
+    },
+    {
+      "key": "2",
+      "id": "mrmeow",
+      "name": "MrMeow",
+      "icon": "🐈️",
+      "source": "glb/mrmeow_min.glb",
+      "sidecar": "sidecar/mrmeow.sidecar.json",
+      "naturalFacing": "left",
+      "scale": [0.88, 0.88, 0.88]
+    },
+    {
+      "key": "3",
+      "id": "ellie",
+      "name": "Ellie",
+      "icon": "🐘",
+      "source": "glb/ellie_min.glb",
+      "sidecar": "sidecar/ellie.sidecar.json",
+      "naturalFacing": "left",
+      "scale": [1.12, 1.12, 1.12]
+    }
+  ],
+  "entities": [
+    {
+      "id": "player",
+      "role": "player",
+      "source": "glb/inky_min.glb",
+      "sidecar": "sidecar/inky.sidecar.json",
+      "position": [-0.6, 0, 0],
+      "scale": [1, 1, 1],
+      "rotation": [0, 0, 0]
+    },
+    {
+      "id": "ground_main",
+      "role": "platform",
+      "position": [13.0, -0.6, 0],
+      "size": [34.0, 1.2, 2.8],
+      "color": "#064e3b",
+      "topColor": "#047857",
+      "border": true
+    },
+    {
+      "id": "domino_pillar_1",
+      "role": "platform",
+      "position": [4.0, 1.2, 0],
+      "size": [0.6, 2.4, 1.8],
+      "color": "#10b981",
+      "topColor": "#34d399"
+    },
+    {
+      "id": "domino_pillar_2",
+      "role": "platform",
+      "position": [6.2, 1.2, 0],
+      "size": [0.6, 2.4, 1.8],
+      "color": "#10b981",
+      "topColor": "#34d399"
+    },
+    {
+      "id": "domino_pillar_3",
+      "role": "platform",
+      "position": [8.4, 1.2, 0],
+      "size": [0.6, 2.4, 1.8],
+      "color": "#10b981",
+      "topColor": "#34d399"
+    },
+    {
+      "id": "domino_cat",
+      "role": "npc",
+      "name": "Observer Kitty",
+      "source": "glb/mrmeow_min.glb",
+      "position": [11.0, 0.0, 0],
+      "scale": [0.85, 0.85, 0.85],
+      "mass": 0.8,
+      "solid": true,
+      "pushable": true,
+      "behavior": "curious_stand"
+    }
+  ]
+}

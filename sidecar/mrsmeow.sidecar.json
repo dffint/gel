@@ -1,0 +1,33 @@
+{
+  "name": "MrsMeow",
+  "emoji": "1f408-200d-2b1b",
+  "glb": "glb/mrsmeow_min.glb",
+  "naturalFacing": "left",
+  "extrusion": {
+    "technique": "smooth-vinyl",
+    "depthScale": 0.25,
+    "resolution": 120,
+    "dilate": true
+  },
+  "material": {
+    "style": "classic",
+    "roughness": 0.14,
+    "metalness": 0.08,
+    "clearcoat": 0.45
+  },
+  "physics": {
+    "jumpVelocity": 7.8,
+    "runJumpBoost": 0.28,
+    "gravity": 18.5,
+    "moveSpeed": 5.6,
+    "bounceStiffness": 165,
+    "bounceDamping": 10,
+    "landingSquash": -0.44,
+    "landingSquashVel": 4.6
+  },
+  "collider": {
+    "type": "box",
+    "size": [2.26, 2.50, 0.45],
+    "offset": [0, 1.25, 0]
+  }
+}

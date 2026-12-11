@@ -1,7 +1,7 @@
 {
-  "name": "mojinator",
+  "name": "gel-glyph-extrusion-lab",
   "version": "1.0.0",
-  "description": "3D Designer Toy Mojinator & GLB Viewer",
+  "description": "3D Designer Toy GEL & GLB Viewer",
   "type": "module",
   "scripts": {
     "start": "bun run server.ts",

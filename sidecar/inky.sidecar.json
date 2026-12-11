@@ -1,0 +1,42 @@
+{
+  "name": "Inky the Octopus",
+  "emoji": "1f419",
+  "glb": "glb/inky_min.glb",
+  "naturalFacing": "right",
+  "extrusion": {
+    "technique": "smooth-vinyl",
+    "depthScale": 0.28,
+    "resolution": 120,
+    "dilate": true
+  },
+  "material": {
+    "style": "classic",
+    "roughness": 0.16,
+    "metalness": 0.05,
+    "clearcoat": 0.35,
+    "clearcoatRoughness": 0.1
+  },
+  "physics": {
+    "jumpVelocity": 7,
+    "runJumpBoost": 0.22,
+    "gravity": 18,
+    "moveSpeed": 4.8,
+    "bounceStiffness": 150,
+    "bounceDamping": 11,
+    "landingSquash": -0.38,
+    "landingSquashVel": 4.2
+  },
+  "collider": {
+    "type": "box",
+    "size": [
+      2.34,
+      2.34,
+      0.56
+    ],
+    "offset": [
+      0,
+      1.17,
+      0
+    ]
+  }
+}

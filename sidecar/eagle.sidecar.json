@@ -1,0 +1,34 @@
+{
+  "name": "Eagle",
+  "emoji": "1f985",
+  "glb": "glb/eagle_min.glb",
+  "naturalFacing": "left",
+  "extrusion": {
+    "technique": "smooth-vinyl",
+    "depthScale": 0.28,
+    "resolution": 120,
+    "dilate": true
+  },
+  "material": {
+    "style": "classic",
+    "roughness": 0.16,
+    "metalness": 0.05,
+    "clearcoat": 0.35,
+    "clearcoatRoughness": 0.1
+  },
+  "physics": {
+    "jumpVelocity": 8.0,
+    "runJumpBoost": 0.26,
+    "gravity": 16.0,
+    "moveSpeed": 5.0,
+    "bounceStiffness": 140,
+    "bounceDamping": 12,
+    "landingSquash": -0.35,
+    "landingSquashVel": 4.0
+  },
+  "collider": {
+    "type": "box",
+    "size": [2.04, 2.18, 0.70],
+    "offset": [0, 1.09, 0]
+  }
+}

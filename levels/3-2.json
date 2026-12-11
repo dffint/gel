@@ -1,0 +1,190 @@
+{
+  "id": "level_03_02",
+  "title": "Balanced Beams & Catapults - Level 3-2",
+  "camera": {
+    "mode": "2.5d",
+    "fov": 42,
+    "distanceZ": 8.5,
+    "offsetY": 1.8,
+    "lookAhead": 0.65,
+    "smoothing": 0.08,
+    "bounds": {
+      "minX": -3.5,
+      "maxX": 26.0,
+      "minY": -1.0,
+      "maxY": 8.0
+    }
+  },
+  "environment": {
+    "background": "#0f172a",
+    "fog": {
+      "enabled": true,
+      "color": "#0f172a",
+      "near": 14,
+      "far": 42
+    },
+    "lighting": {
+      "ambient": 1.15,
+      "key": { "intensity": 2.5, "position": [6, 9, 6] },
+      "fill": { "intensity": 0.95, "position": [-4, 3, 4] },
+      "rim": { "intensity": 1.6, "position": [-5, -2, -5] }
+    }
+  },
+  "heroes": [
+    {
+      "key": "1",
+      "id": "inky",
+      "name": "Inky",
+      "icon": "🐙",
+      "source": "glb/inky_min.glb",
+      "sidecar": "sidecar/inky.sidecar.json",
+      "naturalFacing": "right",
+      "scale": [1, 1, 1],
+      "mass": 1.0
+    },
+    {
+      "key": "2",
+      "id": "mrmeow",
+      "name": "MrMeow",
+      "icon": "🐈️",
+      "source": "glb/mrmeow_min.glb",
+      "sidecar": "sidecar/mrmeow.sidecar.json",
+      "naturalFacing": "left",
+      "scale": [0.88, 0.88, 0.88],
+      "mass": 0.85
+    },
+    {
+      "key": "3",
+      "id": "ellie",
+      "name": "Ellie",
+      "icon": "🐘",
+      "source": "glb/ellie_min.glb",
+      "sidecar": "sidecar/ellie.sidecar.json",
+      "naturalFacing": "left",
+      "scale": [1.12, 1.12, 1.12],
+      "mass": 3.4
+    }
+  ],
+  "entities": [
+    {
+      "id": "player",
+      "role": "player",
+      "source": "glb/inky_min.glb",
+      "sidecar": "sidecar/inky.sidecar.json",
+      "position": [-2.2, 0.05, 0],
+      "scale": [1, 1, 1],
+      "rotation": [0, 0, 0]
+    },
+    {
+      "id": "start_ground",
+      "role": "platform",
+      "position": [-2.2, -0.6, 0],
+      "size": [5.2, 1.2, 2.8],
+      "color": "#1e293b",
+      "topColor": "#334155"
+    },
+    {
+      "id": "safety_chasm_floor",
+      "role": "platform",
+      "position": [11.5, -1.8, 0],
+      "size": [36.0, 1.0, 3.2],
+      "color": "#090d16",
+      "topColor": "#0f172a"
+    },
+    {
+      "id": "seesaw_counterweight",
+      "role": "seesaw",
+      "name": "Teeter-Totter Fulcrum",
+      "position": [4.6, 0.9, 0],
+      "size": [6.2, 0.28, 2.2],
+      "mass": 2.2,
+      "maxAngle": 0.42,
+      "springStiffness": 6.5,
+      "damping": 4.2,
+      "color": "#fbbf24",
+      "topColor": "#fde047",
+      "fulcrumColor": "#f97316"
+    },
+    {
+      "id": "counterweight_cat",
+      "role": "npc",
+      "name": "Counterweight Kitty",
+      "source": "glb/mrmeow_min.glb",
+      "position": [6.8, 1.25, 0],
+      "scale": [0.85, 0.85, 0.85],
+      "mass": 0.85,
+      "solid": true,
+      "pushable": true,
+      "behavior": "idle_bob"
+    },
+    {
+      "id": "mid_mesa",
+      "role": "platform",
+      "position": [10.6, 0.8, 0],
+      "size": [4.4, 1.6, 2.6],
+      "color": "#1e293b",
+      "topColor": "#0284c7"
+    },
+    {
+      "id": "mesa_step",
+      "role": "platform",
+      "position": [9.0, 2.2, 0],
+      "size": [1.4, 0.4, 2.2],
+      "color": "#1e293b",
+      "topColor": "#38bdf8"
+    },
+    {
+      "id": "high_dive_perch",
+      "role": "platform",
+      "position": [11.2, 3.8, 0],
+      "size": [2.8, 0.45, 2.2],
+      "color": "#1e293b",
+      "topColor": "#38bdf8"
+    },
+    {
+      "id": "seesaw_catapult",
+      "role": "seesaw",
+      "name": "Mega Catapult Beam",
+      "position": [16.8, 0.95, 0],
+      "size": [7.4, 0.32, 2.4],
+      "mass": 2.5,
+      "maxAngle": 0.44,
+      "springStiffness": 4.5,
+      "damping": 3.6,
+      "catapultBoost": 1.45,
+      "color": "#f59e0b",
+      "topColor": "#fbbf24",
+      "fulcrumColor": "#ef4444",
+      "padLeftColor": "#f97316",
+      "padRightColor": "#06b6d4"
+    },
+    {
+      "id": "pip_astronaut",
+      "role": "npc",
+      "name": "Pip the Astronaut Kitten",
+      "source": "glb/mrmeow_min.glb",
+      "position": [19.6, 1.25, 0],
+      "scale": [0.65, 0.65, 0.65],
+      "mass": 0.6,
+      "solid": true,
+      "pushable": true,
+      "behavior": "idle_bob"
+    },
+    {
+      "id": "summit_platform",
+      "role": "platform",
+      "position": [22.2, 5.8, 0],
+      "size": [5.0, 0.6, 2.6],
+      "color": "#0f172a",
+      "topColor": "#eab308"
+    },
+    {
+      "id": "victory_beacon",
+      "role": "platform",
+      "position": [23.5, 6.6, 0],
+      "size": [1.0, 1.0, 1.0],
+      "color": "#fbbf24",
+      "topColor": "#fde047"
+    }
+  ]
+}

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mojinator Studio Lab - 3D Toy Forge & Registry</title>
+  <title>GEL - Glyph Extruder Lab</title>
   <style>
     * {
       box-sizing: border-box;
@@ -315,7 +315,18 @@
 
     .forge-input-row {
       display: flex;
+      flex-direction: column; /* This forces them to stack */
       gap: 8px;
+    }
+
+    .emoji-input {
+      flex: none;       /* Don't grow or shrink */
+      width: 100%;      /* Make it span the whole width of the card */
+      text-align: left;
+    }
+
+    .forge-input-row > * {
+        min-width: 0;
     }
 
     .forge-input {
@@ -324,7 +335,7 @@
       border: 1px solid rgba(255, 255, 255, 0.12);
       border-radius: 6px;
       padding: 7px 10px;
-      font-size: 12px;
+      font-size: 18px;
       color: #ffffff;
       outline: none;
     }
@@ -427,7 +438,7 @@
       color: #64748b;
     }
 
-    /* Save Sidecar Button */
+    /* Save Sidecar & Re-Forge Buttons */
     .save-sidecar-btn {
       background: #10b981;
       color: #ffffff;
@@ -445,6 +456,30 @@
 
     .save-sidecar-btn:hover {
       background: #059669;
+    }
+
+    .reforge-mesh-btn {
+      background: #3b82f6;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: background 0.15s ease;
+    }
+
+    .reforge-mesh-btn:hover {
+      background: #2563eb;
+    }
+
+    .reforge-mesh-btn:disabled, .save-sidecar-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
     }
 
     /* Toast Notification */
@@ -488,8 +523,8 @@
     <div class="header-left">
       <div class="brand">
         <span class="logo-icon">🧸</span>
-        <span>Mojinator</span>
-        <span class="badge-sub">Studio Lab</span>
+        <span>GEL</span>
+        <span class="badge-sub">Glyph Extruder Lab</span>
       </div>
       <button class="nav-btn" id="btn-toggle-left" title="Toggle Asset Library & Forge (Key 1)">
         <span>📁 Toy Library</span>
@@ -503,8 +538,8 @@
     </div>
 
     <div class="header-right">
-      <button class="nav-btn" id="btn-toggle-right" title="Toggle Sidecar Registry Editor (Key 2)">
-        <span>🗂️ Sidecar Registry</span>
+      <button class="nav-btn" id="btn-toggle-right" title="Toggle Model Editor (Key 2)">
+        <span>📝 Model Editor</span>
       </button>
       <a href="/stage.html" class="play-stage-btn" id="btn-play-stage">
         <span>🎮 Play on Stage ➔</span>
@@ -547,7 +582,7 @@
         <div class="forge-card">
           <div class="forge-card-title">✨ Forge 3D Emoji Toy</div>
           <div class="forge-input-row">
-            <input type="text" id="forge-emoji" class="forge-input" placeholder="Emoji / Hex (e.g. 🦊 or 1f98a)" value="🦊" />
+            <input type="text" id="forge-emoji" class="forge-input emoji-input" placeholder="Emoji / Hex (e.g. 🦊 or 1f98a)" value="🦊" />
             <input type="text" id="forge-name" class="forge-input" placeholder="Name (e.g. Fox)" value="Fox" />
           </div>
           <button class="forge-btn" id="btn-forge">🔨 Forge 3D Model</button>
@@ -572,9 +607,10 @@
     <!-- Right Drawer: Sidecar Registry Editor -->
     <aside id="drawer-right">
       <div class="drawer-header">
-        <div class="drawer-title">🗂️ Sidecar Registry</div>
+        <div class="drawer-title">📁 Actions</div>
         <div style="display: flex; gap: 6px;">
-          <button class="save-sidecar-btn" id="btn-save-sidecar">💾 Save</button>
+          <button class="reforge-mesh-btn" id="btn-reforge-mesh" title="Recompile 3D mesh with current extrusion & materials">🔨 Re-Forge</button>
+          <button class="save-sidecar-btn" id="btn-save-sidecar" title="Save sidecar config (physics, materials, colliders)">💾 Save</button>
           <button class="nav-btn" id="btn-close-right" style="padding: 2px 8px;">✕</button>
         </div>
       </div>
@@ -594,6 +630,7 @@
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
     import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+    import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
     import { BouncePhysicsController } from './js/engine/physics.js';
     import { computeModelMetrics } from './js/engine/geometry-utils.js';
     import { SIDECAR_SCHEMA } from './js/schema/sidecar-schema.js';
@@ -611,6 +648,7 @@
     const modelsCountEl = document.getElementById('models-count');
     const sidecarTree = document.getElementById('sidecar-tree');
     const btnSaveSidecar = document.getElementById('btn-save-sidecar');
+    const btnReForgeMesh = document.getElementById('btn-reforge-mesh');
     const btnPlayStage = document.getElementById('btn-play-stage');
     const activeTitlePill = document.getElementById('active-title-pill');
     const infoHeroName = document.getElementById('info-hero-name');
@@ -699,6 +737,7 @@
     let currentModelData = null;
     let currentMesh = null;
     let currentSidecar = null;
+    let allModels = [];
     let isWireframe = false;
     let isTurntable = false;
     const physics = new BouncePhysicsController();
@@ -741,6 +780,7 @@
       try {
         const res = await fetch('/api/models');
         const models = await res.json();
+        allModels = models;
         modelsCountEl.textContent = models.length;
         modelsListEl.innerHTML = '';
 
@@ -815,13 +855,49 @@
       loadGLB(model.url);
     }
 
-    function loadGLB(url) {
+    let loadCounter = 0;
+
+    function clearCurrentModel() {
       if (currentMesh) {
         scene.remove(currentMesh);
+        currentMesh.traverse((child) => {
+          if (child.isMesh) {
+            if (child.geometry) child.geometry.dispose();
+            if (child.material) {
+              if (Array.isArray(child.material)) {
+                child.material.forEach(m => m.dispose());
+              } else {
+                child.material.dispose();
+              }
+            }
+          }
+        });
         currentMesh = null;
       }
+    }
+
+    function loadGLB(url) {
+      clearCurrentModel();
+      const thisLoad = ++loadCounter;
 
       gltfLoader.load(url, (gltf) => {
+        // If a subsequent load started while this was fetching, discard this result
+        if (thisLoad !== loadCounter) {
+          gltf.scene.traverse((child) => {
+            if (child.isMesh) {
+              if (child.geometry) child.geometry.dispose();
+              if (child.material) {
+                if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
+                else child.material.dispose();
+              }
+            }
+          });
+          return;
+        }
+
+        // Ensure scene is clear before adding new mesh
+        clearCurrentModel();
+
         const root = gltf.scene;
 
         // Compute metrics, center bottom-pivot, calculate true CoG, and cache base positions
@@ -845,6 +921,8 @@
         currentMesh.userData.centerOfGravity = metrics.centerOfGravity;
         currentMesh.userData.originalSize = metrics.size;
         currentMesh.userData.meshes = metrics.meshes;
+        currentMesh.userData.baseDepthScale = currentSidecar?.extrusion?.depthScale || 0.28;
+        currentMesh.userData.baseScaleZ = currentMesh.scale.z;
         scene.add(currentMesh);
 
         // Reset physics with true physical CoG
@@ -876,6 +954,20 @@
         });
       }
 
+      // Realtime extrusion depth scale preview (scale mesh Z in real time)
+      if (path === 'extrusion.depthScale' && currentMesh) {
+        const baseDepth = currentMesh.userData.baseDepthScale || 0.28;
+        if (baseDepth > 0) {
+          const ratio = value / baseDepth;
+          currentMesh.scale.z = (currentMesh.userData.baseScaleZ || 1) * ratio;
+        }
+      }
+
+      // Notify when geometry technique changes
+      if (path === 'extrusion.technique') {
+        showToast(`Extrusion: ${value} — tap 🔨 Re-Forge to bake`);
+      }
+
       // Realtime physics adjustments
       if (path.startsWith('physics.') || path === 'naturalFacing' || path === 'locomotion') {
         physics.applySidecarConfig(currentSidecar);
@@ -889,15 +981,127 @@
         const res = await fetch('/api/sidecar', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: currentModelId, data: currentSidecar })
+          body: JSON.stringify({
+            id: currentModelId,
+            oldId: currentModelId,
+            data: currentSidecar
+          })
         });
-        if (res.ok) {
-          showToast(`💾 Saved ${currentModelId}.sidecar.json!`);
+        const data = await res.json().catch(() => ({ success: false, error: 'Network error' }));
+        if (data.success) {
+          if (data.renamed) {
+            showToast(`💾 Saved & renamed to ${data.id}!`);
+            currentModelId = data.id;
+            await loadModelsList();
+            const matched = allModels.find(m => m.id === data.id);
+            if (matched) selectModel(matched);
+          } else {
+            showToast(`💾 Saved ${currentModelId}.sidecar.json!`);
+          }
         } else {
-          showToast('Failed to save sidecar');
+          showToast(`Failed to save sidecar: ${data.error || 'Server error'}`);
         }
       } catch (err) {
         showToast(`Save error: ${err.message}`);
+      }
+    });
+
+    // Re-Forge 3D Mesh
+    btnReForgeMesh.addEventListener('click', async () => {
+      if (!currentModelId || !currentSidecar) return;
+
+      const origText = btnReForgeMesh.textContent;
+      btnReForgeMesh.textContent = '⏳ Forging...';
+      btnReForgeMesh.disabled = true;
+
+      try {
+        const inputSource = currentSidecar.emoji || currentSidecar.svg;
+
+        if (inputSource) {
+          const res = await fetch('/api/convert', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              input: inputSource,
+              name: currentSidecar.name || currentModelId,
+              options: {
+                technique: currentSidecar.extrusion?.technique,
+                depthScale: currentSidecar.extrusion?.depthScale,
+                resolution: currentSidecar.extrusion?.resolution,
+                dilate: currentSidecar.extrusion?.dilate,
+                style: currentSidecar.material?.style,
+                roughness: currentSidecar.material?.roughness,
+                metalness: currentSidecar.material?.metalness,
+                clearcoat: currentSidecar.material?.clearcoat
+              },
+              sidecar: currentSidecar
+            })
+          });
+
+          const data = await res.json().catch(() => ({ success: false, error: 'Server error' }));
+          if (data.success) {
+            showToast(`🔨 Re-forged ${data.filename}!`);
+            currentModelId = data.id;
+            await loadModelsList();
+            const bustUrl = `/glb/${data.filename}?t=${Date.now()}`;
+            const matched = allModels.find(m => m.id === data.id);
+            if (matched) {
+              matched.url = bustUrl;
+              await selectModel(matched);
+            } else {
+              loadGLB(bustUrl);
+            }
+          } else {
+            showToast(`Re-forge failed: ${data.error || 'Server error'}`);
+          }
+        } else {
+          // Custom GLB without emoji/SVG: bake current scene mesh & materials via GLTFExporter
+          const exporter = new GLTFExporter();
+          exporter.parse(
+            currentMesh,
+            async (gltfBuffer) => {
+              try {
+                const saveRes = await fetch(`/api/save-glb?id=${encodeURIComponent(currentModelId)}`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'model/gltf-binary' },
+                  body: gltfBuffer
+                });
+                const saveData = await saveRes.json().catch(() => ({ success: false }));
+                if (saveData.success) {
+                  // Also save sidecar
+                  await fetch('/api/sidecar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id: currentModelId, data: currentSidecar })
+                  });
+                  showToast(`🔨 Baked ${saveData.filename}!`);
+                  await loadModelsList();
+                  const bustUrl = `/glb/${saveData.filename}?t=${Date.now()}`;
+                  const matched = allModels.find(m => m.id === currentModelId);
+                  if (matched) {
+                    matched.url = bustUrl;
+                    await selectModel(matched);
+                  } else {
+                    loadGLB(bustUrl);
+                  }
+                } else {
+                  showToast(`Bake failed: ${saveData.error}`);
+                }
+              } catch (e) {
+                showToast(`Bake error: ${e.message}`);
+              }
+            },
+            (err) => {
+              showToast(`Export error: ${err.message || err}`);
+            },
+            { binary: true }
+          );
+        }
+      } catch (err) {
+        showToast(`Re-forge error: ${err.message}`);
+      } finally {
+        btnReForgeMesh.textContent = origText;
+        btnReForgeMesh.disabled = false;
       }
     });
 

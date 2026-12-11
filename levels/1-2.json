@@ -1,0 +1,121 @@
+{
+  "id": "level_01_02",
+  "title": "Acrobatics High-Rise - Level 1-2",
+  "camera": {
+    "mode": "2.5d",
+    "fov": 42,
+    "distanceZ": 7.0,
+    "offsetY": 2.0,
+    "lookAhead": 0.6,
+    "smoothing": 0.08,
+    "bounds": {
+      "minX": -2.0,
+      "maxX": 24.0,
+      "minY": -0.5,
+      "maxY": 8.0
+    }
+  },
+  "environment": {
+    "background": "#0f172a",
+    "fog": {
+      "enabled": true,
+      "color": "#0f172a",
+      "near": 12,
+      "far": 40
+    },
+    "lighting": {
+      "ambient": 1.0,
+      "key": { "intensity": 2.4, "position": [5, 9, 6] },
+      "fill": { "intensity": 0.9, "position": [-3, 2, 4] },
+      "rim": { "intensity": 1.5, "position": [-4, -2, -5] }
+    }
+  },
+  "heroes": [
+    {
+      "key": "1",
+      "id": "inky",
+      "name": "Inky",
+      "icon": "🐙",
+      "source": "glb/inky_min.glb",
+      "sidecar": "sidecar/inky.sidecar.json",
+      "naturalFacing": "right",
+      "scale": [1, 1, 1]
+    },
+    {
+      "key": "2",
+      "id": "mrmeow",
+      "name": "MrMeow",
+      "icon": "🐈️",
+      "source": "glb/mrmeow_min.glb",
+      "sidecar": "sidecar/mrmeow.sidecar.json",
+      "naturalFacing": "left",
+      "scale": [0.88, 0.88, 0.88]
+    },
+    {
+      "key": "3",
+      "id": "ellie",
+      "name": "Ellie",
+      "icon": "🐘",
+      "source": "glb/ellie_min.glb",
+      "sidecar": "sidecar/ellie.sidecar.json",
+      "naturalFacing": "left",
+      "scale": [1.12, 1.12, 1.12]
+    }
+  ],
+  "entities": [
+    {
+      "id": "player",
+      "role": "player",
+      "source": "glb/inky_min.glb",
+      "sidecar": "sidecar/inky.sidecar.json",
+      "position": [-0.6, 0, 0],
+      "scale": [1, 1, 1],
+      "rotation": [0, 0, 0]
+    },
+    {
+      "id": "ground_main",
+      "role": "platform",
+      "position": [11.0, -0.6, 0],
+      "size": [30.0, 1.2, 2.8],
+      "color": "#1e293b",
+      "topColor": "#334155",
+      "border": true
+    },
+    {
+      "id": "high_tower_1",
+      "role": "platform",
+      "position": [4.0, 1.5, 0],
+      "size": [1.8, 3.0, 1.8],
+      "color": "#3b82f6",
+      "topColor": "#60a5fa"
+    },
+    {
+      "id": "high_tower_2",
+      "role": "platform",
+      "position": [8.5, 2.5, 0],
+      "size": [2.0, 5.0, 1.8],
+      "color": "#8b5cf6",
+      "topColor": "#a78bfa"
+    },
+    {
+      "id": "vault_ledge",
+      "role": "platform",
+      "position": [14.0, 4.2, 0],
+      "size": [5.0, 0.6, 2.0],
+      "color": "#ec4899",
+      "topColor": "#f472b6"
+    },
+    {
+      "id": "buddy_cat",
+      "role": "npc",
+      "name": "Acrobatic Kitty",
+      "source": "glb/mrmeow_min.glb",
+      "position": [14.0, 4.6, 0],
+      "scale": [0.8, 0.8, 0.8],
+      "mass": 0.7,
+      "solid": true,
+      "pushable": true,
+      "behavior": "curious_stand"
+    }
+  ]
+}

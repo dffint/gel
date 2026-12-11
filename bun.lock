@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "mojinator",
+      "name": "gel-glyph-extrusion-lab",
       "dependencies": {
         "@napi-rs/canvas": "^1.2.1",
       },
